@@ -3,7 +3,7 @@ const http=require('http'),fs=require('fs'),path=require('path');
 const {WebSocketServer}=require('ws');
 const HASPUB=fs.existsSync(path.join(__dirname,'public','map.js'));
 const PUB=HASPUB?path.join(__dirname,'public'):__dirname;
-const ML=require(path.join(PUB,'map.js'));const M=ML.build();
+const ML=require(path.join(PUB,'map.js'));const MAPS={};for(const id of ML.ids)MAPS[id]=ML.build(id);let M=MAPS.classic;
 const PORT=process.env.PORT||3000;
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.png':'image/png'};
 const srv=http.createServer((req,res)=>{let p=decodeURIComponent(req.url.split('?')[0]);if(p=='/')p='/index.html';if(!HASPUB&&p!='/index.html'&&p!='/map.js'){res.writeHead(404);return res.end('not found')}
@@ -12,13 +12,22 @@ const srv=http.createServer((req,res)=>{let p=decodeURIComponent(req.url.split('
 const wss=new WebSocketServer({server:srv});
 
 const MAXP=8,ROUND=300,KILLCD=25;
+const MODES={
+ classic:{title:'Classic',desc:'1 imposter. Everyone has a gun. A wrong shot kills you both.',imps:1,round:300,killcd:25},
+ duo:{title:'Double Trouble',desc:'2 imposters who know each other. Crew must find them both.',imps:2,round:300,killcd:25},
+ sheriff:{title:'Sheriff',desc:'Only ONE crewmate (the Sheriff) has a gun. If the Sheriff dies, the imposter wins.',imps:1,sheriff:1,round:300,killcd:25},
+ blitz:{title:'Blitz',desc:'Short 2:30 round and a fast-killing imposter. No time to waste.',imps:1,round:150,killcd:10},
+ blackout:{title:'Blackout',desc:'The lights are out. You can only see what is close to you.',imps:1,round:300,killcd:20}};
+const MAPINFO=ML.ids.map(id=>({id,title:ML.titles[id]})),MODEINFO=Object.entries(MODES).map(([id,m])=>({id,title:m.title,desc:m.desc}));
+function rollPublic(g){g.map=rnd(ML.ids);g.mode=rnd(['classic','classic','duo','sheriff','blitz','blackout'])}
+const canShoot=(g,p)=>g.mode!='sheriff'||p.role=='sheriff';
 const COLORS=['#e8403a','#3a7ae8','#3cc850','#f2c230','#a058e8','#f08a30','#30d0d0','#f478b8'];
 const BOTN=['Blocky','Nova','Pixel','Bacon','Turbo','Nugget','Ziggy','Captain','Waffles','Sprout','Muffin','Rex','Jelly','Biscuit','Ninja','Pickles','Taco','Bolt','Coco','Dino'];
 const games=new Map();let NID=1;
 const rnd=a=>a[Math.random()*a.length|0];
 function newCode(){let c;do{c=Math.random().toString(36).slice(2,7).toUpperCase()}while(c.length<5||games.has(c));return c}
 function botCount(h,on){if(h<=1)return MAXP-1;if(!on)return 0;return Math.max(0,Math.min(3,MAXP-h))}
-function newGame(priv){const g={code:newCode(),priv,players:[],botsOn:true,state:'lobby',host:null,t:0,bodies:[],chatQ:[],countdown:priv?null:15};games.set(g.code,g);return g}
+function newGame(priv){const g={code:newCode(),priv,players:[],botsOn:true,state:'lobby',host:null,t:0,bodies:[],chatQ:[],countdown:priv?null:15,map:'classic',mode:'classic'};if(!priv)rollPublic(g);games.set(g.code,g);return g}
 const humans=g=>g.players.filter(p=>!p.bot);
 function mkP(name,ws,bot){return{id:NID++,name,ws,bot,color:'#fff',x:0,z:0,ry:0,alive:true,role:'crew',sus:{},hs:{},seen:{},found:new Set(),path:[],cd:0,aimT:0,chatT:6+Math.random()*15,lastShot:-9,idle:0,repath:0}}
 function send(p,o){if(p.ws&&p.ws.readyState==1)p.ws.send(JSON.stringify(o))}
@@ -27,32 +36,36 @@ function fillBots(g){g.players=g.players.filter(p=>!p.bot);const n=botCount(g.pl
  const usedBase=new Set([...used].map(n=>n.replace(/[0-9]+$/,'')));
  for(let i=0;i<n;i++){let base;do{base=rnd(BOTN)}while(usedBase.has(base.toLowerCase()));usedBase.add(base.toLowerCase());const nm=base+(Math.random()<.4?(10+Math.random()*89|0):'');used.add(nm.toLowerCase());g.players.push(mkP(nm,null,true))}
  g.players.forEach((p,i)=>p.color=COLORS[i%COLORS.length])}
-function lobbyMsg(g){bc(g,{t:'lobby',code:g.code,priv:g.priv,host:g.host,botsOn:g.botsOn,countdown:g.countdown==null?null:Math.ceil(g.countdown),players:g.players.map(p=>({id:p.id,name:p.name,bot:p.bot,color:p.color}))})}
+function lobbyMsg(g){bc(g,{t:'lobby',map:g.map,mode:g.mode,code:g.code,priv:g.priv,host:g.host,botsOn:g.botsOn,countdown:g.countdown==null?null:Math.ceil(g.countdown),players:g.players.map(p=>({id:p.id,name:p.name,bot:p.bot,color:p.color}))})}
 const area=p=>ML.areaOf(M,p.x,p.z),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 function canSee(a,b){const d=dist(a,b);if(d>16)return false;return area(a)==area(b)||d<5}
 
-function start(g){fillBots(g);g.state='play';g.t=0;g.bodies=[];g.chatQ=[];
- const lob=M.rooms.find(r=>r.name=='Lobby');
+function start(g){g.M=MAPS[g.map]||MAPS.classic;M=g.M;const cfg=MODES[g.mode]||MODES.classic;g.round=cfg.round;g.killcd=cfg.killcd;fillBots(g);g.state='play';g.t=0;g.bodies=[];g.chatQ=[];
+ const lob=M.rooms.find(r=>r.name==M.spawn)||M.rooms[0];
  g.players.forEach((p,i)=>{const a=i/g.players.length*Math.PI*2;Object.assign(p,{x:lob.cx+Math.cos(a)*3.5,z:lob.cz+Math.sin(a)*3.5,ry:0,alive:true,role:'crew',sus:{},hs:{},seen:{},found:new Set(),path:[],knows:null,aimT:0,victim:null,follow:null,stay:0,cd:0,lastShot:-9,idle:1+Math.random()*3,chatT:8+Math.random()*15})});
- const imp=rnd(g.players);imp.role='imp';imp.cd=15;g.imp=imp.id;
- for(const p of g.players)send(p,{t:'start',you:p.id,role:p.role,cd:p.role=='imp'?15:0,time:ROUND,players:g.players.map(q=>({id:q.id,name:q.name,bot:q.bot,color:q.color,x:q.x,z:q.z}))})}
-function end(g,winner,why){if(g.state!='play')return;g.state='end';const imp=g.players.find(p=>p.id==g.imp);
- bc(g,{t:'end',winner,why,imp:g.imp,impName:imp?imp.name:'(left)'});
- setTimeout(()=>{if(!games.has(g.code)||g.state!='end')return;g.state='lobby';g.countdown=g.priv?null:15;fillBots(g);lobbyMsg(g)},9000)}
-function checkWin(g){if(g.state!='play')return;const imp=g.players.find(p=>p.role=='imp');
- if(!imp||!imp.alive)return end(g,'crew',imp?'The imposter is dead.':'The imposter left the game.');
- if(g.players.filter(p=>p.alive&&p.role!='imp').length<=1)end(g,'imp',`${imp.name} eliminated the crew.`)}
+ const pool=g.players.slice(),nImp=Math.max(1,Math.min(cfg.imps,Math.floor((pool.length-1)/2))),imps=[];
+ for(let i=0;i<nImp;i++){const k=pool.splice(Math.random()*pool.length|0,1)[0];k.role='imp';k.cd=Math.min(15,g.killcd);imps.push(k)}g.imp=imps[0].id;
+ if(cfg.sheriff&&pool.length>=2)rnd(pool).role='sheriff';
+ for(const p of g.players)send(p,{t:'start',you:p.id,role:p.role,cd:p.role=='imp'?Math.min(15,g.killcd):0,time:g.round,map:g.map,mode:g.mode,mates:p.role=='imp'?imps.filter(q=>q!==p).map(q=>q.id):[],players:g.players.map(q=>({id:q.id,name:q.name,bot:q.bot,color:q.color,x:q.x,z:q.z}))});if(cfg.sheriff)sys(g,'⭐ One crewmate is the Sheriff. Only they have a gun.')}
+function end(g,winner,why){if(g.state!='play')return;g.state='end';const imps=g.players.filter(p=>p.role=='imp');
+ bc(g,{t:'end',winner,why,imp:g.imp,impName:imps.length?imps.map(p=>p.name).join(' & '):'(left)'});
+ setTimeout(()=>{if(!games.has(g.code)||g.state!='end')return;g.state='lobby';g.countdown=g.priv?null:15;if(!g.priv)rollPublic(g);fillBots(g);lobbyMsg(g)},9000)}
+function checkWin(g){if(g.state!='play')return;const imps=g.players.filter(p=>p.role=='imp'),ai=imps.filter(p=>p.alive);
+ if(!ai.length)return end(g,'crew',imps.length>1?'All the imposters are dead.':imps.length?'The imposter is dead.':'The imposter left the game.');
+ if(g.mode=='sheriff'){const sh=g.players.find(p=>p.role=='sheriff');if(sh&&!sh.alive)return end(g,'imp','The Sheriff is dead. Nobody can stop the imposter.')}
+ if(g.players.filter(p=>p.alive&&p.role!='imp').length<=ai.length)end(g,'imp',`${ai.map(p=>p.name).join(' & ')} eliminated the crew.`)}
 function sys(g,text){bc(g,{t:'chat',sys:1,text})}
 function say(g,b,text,delay){if(!b||typeof text!='string'||!text)return;g.chatQ.push({at:g.t+(delay==null?1+Math.random()*2.5:delay),id:b.id,text})}
 
 function die(g,p,how,by){if(!p.alive)return;p.alive=false;const a=area(p);g.bodies.push({id:p.id,name:p.name,x:p.x,z:p.z,a,t:g.t});
  bc(g,{t:'dead',id:p.id,by:by?by.id:0,how,x:p.x,z:p.z});
  if(how=='knife')for(const w of g.players)if(w.bot&&w.alive&&w!==by&&w.role!='imp'&&canSee(w,p)&&dist(w,p)<12){w.knows=by;w.sus[by.id]=300;say(g,w,rnd([`${by.name} JUST KILLED ${p.name} IN ${a.toUpperCase()}!!`,`I SAW IT!! ${by.name} is the imposter!`,`${by.name} stabbed ${p.name}!! get them!`]),.5+Math.random())}}
-function shoot(g,s,t){if(g.state!='play'||!s.alive||!t||!t.alive||s===t)return;if(g.t-s.lastShot<.8||dist(s,t)>40)return;s.lastShot=g.t;
+function shoot(g,s,t){if(g.state!='play'||!s.alive||!t||!t.alive||s===t||!canShoot(g,s))return;if(g.t-s.lastShot<.8||dist(s,t)>40)return;s.lastShot=g.t;
  bc(g,{t:'shot',from:s.id,to:t.id});
- if(t.role=='imp'){die(g,t,'shot',s);return end(g,'crew',`${s.name} shot the imposter, ${t.name}!`)}
+ if(t.role=='imp'){die(g,t,'shot',s);if(!g.players.some(p=>p.role=='imp'&&p.alive))return end(g,'crew',`${s.name} shot the imposter, ${t.name}!`);sys(g,`🎯 ${s.name} shot an imposter, ${t.name}! There is still one left...`);return checkWin(g)}
+ if(g.mode=='sheriff'){die(g,s,'misfire',s);sys(g,`💥 Sheriff ${s.name} shot ${t.name}, who was innocent, and died.`);return checkWin(g)}
  die(g,t,'shot',s);die(g,s,'misfire',s);sys(g,`💥 ${s.name} shot ${t.name}, who was innocent. They both died.`);checkWin(g)}
-function knife(g,k,v){if(g.state!='play'||!k.alive||k.role!='imp'||k.cd>0||!v||!v.alive||v===k||dist(k,v)>3)return;die(g,v,'knife',k);k.cd=KILLCD;send(k,{t:'cd',v:KILLCD});checkWin(g)}
+function knife(g,k,v){if(g.state!='play'||!k.alive||k.role!='imp'||k.cd>0||!v||!v.alive||v===k||dist(k,v)>3)return;die(g,v,'knife',k);k.cd=g.killcd||KILLCD;send(k,{t:'cd',v:g.killcd||KILLCD});checkWin(g)}
 
 // ---------- bot brain: answers questions from what each bot actually saw ----------
 const ago=(g,t)=>{const s=Math.round(g.t-t);return s<5?'just now':s+'s ago'};
@@ -77,7 +90,7 @@ function answer(g,b,from,low,others){
   const t=topSus(g,b);return t?(b.knows===t?`it's ${t.name}! I SAW IT`:`my guess is ${t.name}`):rnd(['no clue yet','idk, no evidence','nobody stands out yet'])}
  if(/body|bodies|dead|died|who.*(dead|died|gone)/.test(low)){const l=g.bodies.filter(x=>b.found.has(x.id));const all=g.bodies.length;
   return l.length?`I found ${l.map(x=>x.name+' in '+x.a).join(', ')}`:all?`${all} dead so far, I haven't found any bodies myself`:'nobody died yet'}
- if(/\btime\b|how long|minute|clock/.test(low)){const s=Math.max(0,Math.ceil(ROUND-g.t));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} left`}
+ if(/\btime\b|how long|minute|clock/.test(low)){const s=Math.max(0,Math.ceil((g.round||ROUND)-g.t));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} left`}
  if(/how many|alive|players|people left|us left/.test(low)){const n=g.players.filter(p=>p.alive).length;return `${n} of us alive`}
  if(/\b(follow|come|help me|protect|stick with)\b/.test(low)){b.follow=from;b.followT=25;b.path=[];return rnd(['coming!','on my way','ok I\'ll stick with you','got your back'])}
  if(/\b(stay|wait|stop|stand)\b/.test(low)){b.follow=null;b.stay=10;b.path=[];return rnd(['ok waiting','staying here','👍'])}
@@ -276,12 +289,12 @@ function botTick(g,b,dt){if(!b.alive)return;const alive=g.players.filter(p=>p.al
  let goal=null,spd=3.6;
  if(b.role=='imp'){b.cd-=dt;
   if(b.cd<=0){if(b.victim&&!b.victim.alive)b.victim=null;
-   const iso=v=>!alive.some(o=>o!==v&&dist(o,v)<6.5);
+   const iso=v=>!alive.some(o=>o!==v&&o.role!='imp'&&dist(o,v)<6.5);
    if(!b.victim){const c=alive.filter(v=>v.role!='imp'&&dist(b,v)<30&&iso(v)).sort((x,y)=>dist(b,x)-dist(b,y))[0];if(c)b.victim=c}
-   if(b.victim){const v=b.victim;if(!iso(v))b.victim=null;else if(dist(b,v)<1.8){if(!alive.some(o=>o!==v&&dist(o,b)<6)){die(g,v,'knife',b);b.cd=18+Math.random()*8;b.victim=null;{const fr=rnd(M.rooms.filter(r=>r.name!=area(b)));pathTo(b,fr.cx+(Math.random()-.5)*4,fr.cz+(Math.random()-.5)*4);b.idle=4}checkWin(g);return}}else{goal=v;spd=4.4}}}}
+   if(b.victim){const v=b.victim;if(!iso(v))b.victim=null;else if(dist(b,v)<1.8){if(!alive.some(o=>o!==v&&o.role!='imp'&&dist(o,b)<6)){die(g,v,'knife',b);b.cd=(18+Math.random()*8)*((g.killcd||25)/25);b.victim=null;{const fr=rnd(M.rooms.filter(r=>r.name!=area(b)));pathTo(b,fr.cx+(Math.random()-.5)*4,fr.cz+(Math.random()-.5)*4);b.idle=4}checkWin(g);return}}else{goal=v;spd=4.4}}}}
  else{if(b.knows&&!b.knows.alive)b.knows=null;let tgt=b.knows;
-  if(!tgt){let bs=69;for(const o of alive){const s=b.sus[o.id]||0;if(s>bs){bs=s;tgt=o}}}
-  if(tgt){if(canSee(b,tgt)&&dist(b,tgt)<18){b.aimT+=dt;b.path=[];b.ry=Math.atan2(tgt.x-b.x,tgt.z-b.z);if(b.aimT>(b.knows?1.2:2.6)){b.aimT=0;shoot(g,b,tgt)}return}b.aimT=0;goal=tgt;spd=4.2}}
+  if(!tgt){let bs=g.mode=='sheriff'?89:69;for(const o of alive){const s=b.sus[o.id]||0;if(s>bs){bs=s;tgt=o}}}
+  if(tgt&&canShoot(g,b)){if(canSee(b,tgt)&&dist(b,tgt)<18){b.aimT+=dt;b.path=[];b.ry=Math.atan2(tgt.x-b.x,tgt.z-b.z);if(b.aimT>(b.knows?1.2:2.6)){b.aimT=0;shoot(g,b,tgt)}return}b.aimT=0;goal=tgt;spd=4.2}}
  if(b.check&&area(b)==b.check&&b.path.length<=1){const c=b.check;b.check=null;if(!g.bodies.some(x=>x.a==c&&b.found.has(x.id)))say(g,b,rnd([`${c} is clear`,`nobody dead in ${c}`,`checked ${c}, all good`]))}
  if(!goal&&b.follow){b.followT-=dt;if(!b.follow.alive||b.followT<=0)b.follow=null;else if(dist(b,b.follow)>3){goal=b.follow;spd=4.6}else{b.path=[];return}}
  if(!goal&&b.stay>0){b.stay-=dt;b.path=[];return}
@@ -289,14 +302,14 @@ function botTick(g,b,dt){if(!b.alive)return;const alive=g.players.filter(p=>p.al
  else if(!b.path.length){b.idle-=dt;if(b.idle<=0){const r=rnd(M.rooms);pathTo(b,r.cx+(Math.random()-.5)*6,r.cz+(Math.random()-.5)*6);b.idle=2+Math.random()*6}}
  if(b.path.length){const p=b.path[0],dx=p.x-b.x,dz=p.z-b.z,d=Math.hypot(dx,dz);if(d<.3)b.path.shift();else{const s=Math.min(d,spd*dt);b.x+=dx/d*s;b.z+=dz/d*s;b.ry=Math.atan2(dx,dz)}}}
 
-setInterval(()=>{const dt=.1;for(const g of games.values()){
+setInterval(()=>{const dt=.1;for(const g of games.values()){if(g.M)M=g.M;
  if(g.state=='lobby'){if(!g.priv&&humans(g).length){const before=Math.ceil(g.countdown);g.countdown-=dt;if(Math.ceil(g.countdown)!=before)lobbyMsg(g);if(g.countdown<=0)start(g)}}
  else if(g.state=='play'){g.t+=dt;
   for(const p of g.players){if(p.bot)botTick(g,p,dt);else if(p.role=='imp')p.cd-=dt;if(g.state!='play')break}
   if(g.state!='play')continue;
   g.chatQ=g.chatQ.filter(m=>{if(m.at>g.t)return true;const b=g.players.find(p=>p.id==m.id);if(b&&b.alive){bc(g,{t:'chat',id:b.id,name:b.name,color:b.color,text:m.text});try{hear(g,b,m.text)}catch(e){console.error('hear',e)}}return false});
-  if(g.t>=ROUND)end(g,'crew','Time ran out. The imposter failed.');
-  bc(g,{t:'s',time:Math.max(0,Math.ceil(ROUND-g.t)),p:g.players.map(p=>[p.id,Math.round(p.x*100)/100,Math.round(p.z*100)/100,Math.round(p.ry*100)/100,p.alive?1:0])})}}},100);
+  if(g.t>=(g.round||ROUND))end(g,'crew','Time ran out. The imposter failed.');
+  bc(g,{t:'s',time:Math.max(0,Math.ceil((g.round||ROUND)-g.t)),p:g.players.map(p=>[p.id,Math.round(p.x*100)/100,Math.round(p.z*100)/100,Math.round(p.ry*100)/100,p.alive?1:0])})}}},100);
 
 wss.on('connection',ws=>{let me=null,g=null;
  const leave=()=>{if(!g||!me)return;const gg=g;g=null;gg.players=gg.players.filter(p=>p!==me);
@@ -309,12 +322,13 @@ wss.on('connection',ws=>{let me=null,g=null;
    if(m.t=='quick')gg=[...games.values()].find(x=>!x.priv&&x.state=='lobby'&&humans(x).length<MAXP)||newGame(false);
    else if(m.t=='create')gg=newGame(true);
    else{gg=games.get(String(m.code||'').trim().toUpperCase());if(!gg)return ws.send(JSON.stringify({t:'err',msg:'No server found with that code.'}));if(humans(gg).length>=MAXP)return ws.send(JSON.stringify({t:'err',msg:'That server is full (8/8).'}))}
-   g=gg;me=mkP(name,ws,false);
+   g=gg;me=mkP(name,ws,false);send(me,{t:'you',id:me.id,maps:MAPINFO,modes:MODEINFO});
    if(g.state=='lobby'){g.players=g.players.filter(p=>!p.bot);g.players.push(me);if(!g.host||!g.players.some(p=>p.id==g.host))g.host=me.id;fillBots(g);lobbyMsg(g)}
-   else{me.alive=false;me.color='#bbbbbb';g.players.push(me);send(me,{t:'spectate',code:g.code})}
+   else{me.alive=false;me.color='#bbbbbb';g.players.push(me);send(me,{t:'spectate',code:g.code,map:g.map,mode:g.mode})}
    return}
-  if(!g||!me)return;
-  if(m.t=='bots'&&g.host==me.id&&g.priv&&g.state=='lobby'){g.botsOn=!!m.on;fillBots(g);lobbyMsg(g)}
+  if(!g||!me)return;if(g.M)M=g.M;
+  if(m.t=='opts'&&g.host==me.id&&g.priv&&g.state=='lobby'){if(MAPS[m.map])g.map=m.map;if(MODES[m.mode])g.mode=m.mode;lobbyMsg(g)}
+  else if(m.t=='bots'&&g.host==me.id&&g.priv&&g.state=='lobby'){g.botsOn=!!m.on;fillBots(g);lobbyMsg(g)}
   else if(m.t=='start'&&g.host==me.id&&g.state=='lobby')start(g);
   else if(m.t=='pos'&&g.state=='play'&&me.alive){const x=+m.x,z=+m.z;if(isFinite(x)&&isFinite(z)){me.x=Math.max(-2,Math.min(M.W+2,x));me.z=Math.max(-2,Math.min(M.W+2,z));me.ry=+m.ry||0}}
   else if(m.t=='shoot')shoot(g,me,g.players.find(p=>p.id==m.id));
