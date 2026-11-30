@@ -1,10 +1,12 @@
 // SUSPECT - murder mystery multiplayer server (Node + ws)
 const http=require('http'),fs=require('fs'),path=require('path');
 const {WebSocketServer}=require('ws');
-const ML=require('./public/map.js');const M=ML.build();
-const PORT=process.env.PORT||3000,PUB=path.join(__dirname,'public');
+const HASPUB=fs.existsSync(path.join(__dirname,'public','map.js'));
+const PUB=HASPUB?path.join(__dirname,'public'):__dirname;
+const ML=require(path.join(PUB,'map.js'));const M=ML.build();
+const PORT=process.env.PORT||3000;
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.png':'image/png'};
-const srv=http.createServer((req,res)=>{let p=decodeURIComponent(req.url.split('?')[0]);if(p=='/')p='/index.html';
+const srv=http.createServer((req,res)=>{let p=decodeURIComponent(req.url.split('?')[0]);if(p=='/')p='/index.html';if(!HASPUB&&p!='/index.html'&&p!='/map.js'){res.writeHead(404);return res.end('not found')}
  const f=path.join(PUB,path.normalize(p));if(!f.startsWith(PUB)){res.writeHead(403);return res.end()}
  fs.readFile(f,(e,d)=>{if(e){res.writeHead(404);return res.end('not found')}res.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream'});res.end(d)})});
 const wss=new WebSocketServer({server:srv});
@@ -41,7 +43,7 @@ function checkWin(g){if(g.state!='play')return;const imp=g.players.find(p=>p.rol
  if(!imp||!imp.alive)return end(g,'crew',imp?'The imposter is dead.':'The imposter left the game.');
  if(g.players.filter(p=>p.alive&&p.role!='imp').length<=1)end(g,'imp',`${imp.name} eliminated the crew.`)}
 function sys(g,text){bc(g,{t:'chat',sys:1,text})}
-function say(g,b,text,delay){g.chatQ.push({at:g.t+(delay==null?1+Math.random()*2.5:delay),id:b.id,text})}
+function say(g,b,text,delay){if(!b||typeof text!='string'||!text)return;g.chatQ.push({at:g.t+(delay==null?1+Math.random()*2.5:delay),id:b.id,text})}
 
 function die(g,p,how,by){if(!p.alive)return;p.alive=false;const a=area(p);g.bodies.push({id:p.id,name:p.name,x:p.x,z:p.z,a,t:g.t});
  bc(g,{t:'dead',id:p.id,by:by?by.id:0,how,x:p.x,z:p.z});
@@ -243,7 +245,7 @@ function hear(g,from,text){const low=norm(text,g);const accuse=/\b(sus|imposter|
  if(accuse)for(const p of named)for(const b of g.players)if(b.bot&&b.alive&&b!==p&&b.role!='imp'){const add=Math.min(from.bot?14:24,45-(b.hs[p.id]||0));if(add>0){b.hs[p.id]=(b.hs[p.id]||0)+add;b.sus[p.id]=(b.sus[p.id]||0)+add}}
  if(clears&&!from.bot)for(const p of named)for(const b of g.players)if(b.bot&&b.alive&&b!==p&&b.role!='imp'&&b.knows!==p)b.sus[p.id]=Math.max(0,(b.sus[p.id]||0)-8);
  if(from.bot)return; // bots only answer humans (avoids endless bot chatter)
- const live=g.players.filter(b=>b.bot&&b.alive);
+ const live=g.players.filter(b=>b.bot&&b.alive);if(!live.length)return;
  let resp=named.filter(p=>p.bot&&p.alive);const others=named.filter(p=>!resp.includes(p)||named.length>1);
  if(resp.length){const r=resp[0];const rest=named.filter(p=>p!==r);
   if(!rest.length&&/imp|sus|kill|did it|murder|liar|shoot/.test(low)&&!/\b(who|where|what|how|why|when|which|should)\b/.test(low)){say(g,r,rnd(["it wasn't me!!","what?? I was in "+area(r),"no way, I'm innocent","why me 😭","stop lying "+from.name,"I'm crew I swear"]));return}
@@ -292,7 +294,7 @@ setInterval(()=>{const dt=.1;for(const g of games.values()){
  else if(g.state=='play'){g.t+=dt;
   for(const p of g.players){if(p.bot)botTick(g,p,dt);else if(p.role=='imp')p.cd-=dt;if(g.state!='play')break}
   if(g.state!='play')continue;
-  g.chatQ=g.chatQ.filter(m=>{if(m.at>g.t)return true;const b=g.players.find(p=>p.id==m.id);if(b&&b.alive){bc(g,{t:'chat',id:b.id,name:b.name,color:b.color,text:m.text});hear(g,b,m.text)}return false});
+  g.chatQ=g.chatQ.filter(m=>{if(m.at>g.t)return true;const b=g.players.find(p=>p.id==m.id);if(b&&b.alive){bc(g,{t:'chat',id:b.id,name:b.name,color:b.color,text:m.text});try{hear(g,b,m.text)}catch(e){console.error('hear',e)}}return false});
   if(g.t>=ROUND)end(g,'crew','Time ran out. The imposter failed.');
   bc(g,{t:'s',time:Math.max(0,Math.ceil(ROUND-g.t)),p:g.players.map(p=>[p.id,Math.round(p.x*100)/100,Math.round(p.z*100)/100,Math.round(p.ry*100)/100,p.alive?1:0])})}}},100);
 
@@ -319,6 +321,8 @@ wss.on('connection',ws=>{let me=null,g=null;
   else if(m.t=='kill')knife(g,me,g.players.find(p=>p.id==m.id));
   else if(m.t=='chat'){const text=String(m.text||'').replace(/[<>]/g,'').trim().slice(0,120);if(!text)return;
    if(g.state=='play'&&!me.alive){for(const p of g.players)if(!p.bot&&!p.alive)send(p,{t:'chat',id:me.id,name:me.name,color:me.color,text,dead:1})}
-   else{bc(g,{t:'chat',id:me.id,name:me.name,color:me.color,text});if(g.state=='play')hear(g,me,text)}}});
+   else{bc(g,{t:'chat',id:me.id,name:me.name,color:me.color,text});if(g.state=='play')try{hear(g,me,text)}catch(e){console.error('hear',e)}}}});
  ws.on('close',leave)});
 srv.listen(PORT,()=>console.log('SUSPECT server on http://localhost:'+PORT));
+
+process.on('uncaughtException',e=>console.error('uncaught',e));process.on('unhandledRejection',e=>console.error('unhandled',e));
