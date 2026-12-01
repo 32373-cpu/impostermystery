@@ -74,6 +74,8 @@ select{background:#1c2230;color:#fff;border:2px solid #2a3140;border-radius:8px;
 #end{overflow:auto;align-items:flex-start;padding:20px 0}#end h1{font-size:72px}
 #eB{border-collapse:collapse;margin:8px auto;font-size:15px}#eB th,#eB td{padding:4px 12px;text-align:center}#eB th{color:#889;font-weight:600}#eB td:first-child,#eB th:first-child{text-align:left}#eB tr.me td{background:rgba(255,255,255,.1)}
 #eL{max-width:520px;margin:6px auto;text-align:left;font-size:14px;color:#cbd}#eL div{padding:1px 0}
+#eB small{color:#99a;display:block;font-size:12px}
+#eF h2{margin:10px 0 4px;color:#ffd166;font-size:30px}#eF div{font-size:17px;padding:1px 0}#mrounds{margin:6px 0;color:#cbd;font-size:14px}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 <script src="map.js"></script>
@@ -84,6 +86,7 @@ select{background:#1c2230;color:#fff;border:2px solid #2a3140;border-radius:8px;
  <button class="btn red" id="bQuick">Quick Play</button>
  <button class="btn blue" id="bCreate">Create Private Server</button>
  <div class="row"><input id="code" maxlength="5" placeholder="Server code" style="text-transform:uppercase"><button class="btn" id="bJoin">Join</button></div>
+ <label class="toggle" style="margin-top:12px"><input type="checkbox" id="sfxOn" checked> Sound effects</label>
  <label class="toggle" style="margin-top:12px">Hat&nbsp;<select id="hat"><option value="">None</option><option value="cap">🧢 Cap</option><option value="crown">👑 Crown</option><option value="tophat">🎩 Top hat</option><option value="party">🥳 Party hat</option><option value="halo">😇 Halo</option></select></label>
  <label class="toggle" style="margin-top:12px">Graphics&nbsp;<select id="gfx"><option value="auto">Auto</option><option value="high">High (best looking)</option><option value="low">Low (faster)</option></select></label>
  <p class="err" id="err"></p>
@@ -92,7 +95,8 @@ select{background:#1c2230;color:#fff;border:2px solid #2a3140;border-radius:8px;
 <div id="lobby" class="scr"><div class="panel">
  <div class="code" id="lcode" title="Click to copy"><small>SERVER CODE (CLICK TO COPY)</small><span></span></div>
  <div class="plist" id="plist"></div>
- <div class="opts" id="opts" style="display:none"><label>Map<select id="selMap"></select></label><label>Mode<select id="selMode"></select></label></div>
+ <div class="opts" id="opts" style="display:none"><label>Map<select id="selMap"></select></label><label>Mode<select id="selMode"></select></label><label>Rounds<select id="selRounds"><option>1</option><option>3</option><option>5</option><option>7</option><option>10</option></select></label><label>Bots<select id="selDiff"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label></div>
+ <div id="mrounds"></div>
  <div id="mdesc"></div>
  <label class="toggle" id="botsRow"><input type="checkbox" id="botsOn" checked> Fill with bots (solo always gets 7 bots)</label>
  <button class="btn red" id="bStart">Start Game</button>
@@ -106,11 +110,11 @@ select{background:#1c2230;color:#fff;border:2px solid #2a3140;border-radius:8px;
  <div id="acts"></div>
  <div id="banner"></div>
  <div id="click">CLICK FOR MOUSE LOOK<br><small style="font-family:Inter;font-size:15px;letter-spacing:.5px;font-weight:600">or use the keyboard: WASD move · arrow keys look · SPACE shoot · ENTER chat</small></div>
- <canvas id="mini"></canvas><div id="maphint">M = map · Arrows = look · Space = shoot · Z X V B = emotes · E = ability · 1-8 = quick chat</div>
+ <canvas id="mini"></canvas><div id="maphint">M = map · Space = shoot · Z X V B = emotes · E = ability · P = ping · 1-8 = quick chat</div>
  <button id="leave">⟵ Leave game</button>
  <div id="touch"><div id="joy"><div id="knob"></div></div><button class="tb" id="tShoot">🔫</button><button class="tb" id="tKill">🔪</button><button class="tb" id="tChat">💬</button><button class="tb" id="tAbil">⚡</button><button class="tb" id="tEmo">😂</button><button class="tb" id="tMap">🗺️</button><button class="tb" id="tUp">⬆</button><button class="tb" id="tDown">⬇</button></div>
 </div>
-<div id="end" class="scr"><div><h1 id="eT"></h1><p id="eW"></p><p id="eI"></p><table id="eB"></table><div id="eL"></div><p style="color:#889">Back to lobby in a few seconds...</p></div></div>
+<div id="end" class="scr"><div><div id="eR" style="color:#889;font-weight:700"></div><h1 id="eT"></h1><p id="eW"></p><p id="eI"></p><table id="eB"></table><div id="eL"></div><div id="eF"></div><p style="color:#889">Back to lobby in a few seconds...</p></div></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -252,7 +256,11 @@ function addHat(k,g){const c=(geo,col,y,z,basic)=>{const o=new THREE.Mesh(geo,ba
 let emotes=[];const EMO=['😂','😱','👍','😡'];
 function emoteBubble(p,e){if(!p||!p.av||!p.alive)return;for(const o of emotes)if(o.p===p)o.t=0;const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.font='96px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(EMO[e]||'👍',64,70);
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));s.scale.set(1.5,1.5,1);s.position.y=p.hat?4.0:3.5;s.renderOrder=10;p.av.g.add(s);emotes.push({s,p,t:2.4,g:p.av.g})}
-let abCd=20,dark=false,scanIds=[],scanT=0;
+let abCd=20,dark=false,scanIds=[],scanT=0,boostT=0,pings=[];const orbs=new Map();
+function addOrb(m){const col=m.kind=='shield'?'#40e0ff':'#ffa030',g=new THREE.Group();g.add(new THREE.Mesh(new THREE.SphereGeometry(.45,16,12),new THREE.MeshBasicMaterial({color:col})));
+ g.add(new THREE.Mesh(new THREE.SphereGeometry(.75,16,12),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.25,depthWrite:false})));
+ const r=new THREE.Mesh(new THREE.TorusGeometry(.9,.05,8,24).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:'#fff'}));g.add(r);g.position.set(m.x,1.1,m.z);scene.add(g);orbs.set(m.id,{g,kind:m.kind,x:m.x,z:m.z,sent:0})}
+function setShield(p,on){if(!p||!p.av)return;if(p.sh){p.av.g.remove(p.sh);p.sh=null}if(on&&p.alive){p.sh=new THREE.Mesh(new THREE.SphereGeometry(1.5,20,14),new THREE.MeshBasicMaterial({color:'#40e0ff',transparent:true,opacity:.28,depthWrite:false}));p.sh.position.y=1.5;p.av.g.add(p.sh)}p.shield=on}
 function avatar(p){const g=new THREE.Group(),shirt=mat(p.color),skin=mat('#f5cd3c'),pants=mat('#3a4a6a'),parts=[];
  const mk=(geo,m,x,y,z,parent)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.userData.pid=p.id;(parent||g).add(o);parts.push(o);return o};
  const legs=[],arms=[];
@@ -270,7 +278,7 @@ function avatar(p){const g=new THREE.Group(),shirt=mat(p.color),skin=mat('#f5cd3
 // ---------- state ----------
 let MODE='classic',MAPI=[],MODEI={};let ws=null,myId=null,role=null,state='menu',me=null,cd=0,shotCd=0,timeLeft=0,lobby=null,locked=false,chatting=false;
 const P=new Map(),bodies=[],tracers=[];const K={};let yaw=0,pitch=-.15,walkPh=0,sendT=0;
-$('name').value=localStorage.getItem('sus_name')||'';$('hat').value=localStorage.getItem('sus_hat')||'';$('hat').onchange=()=>localStorage.setItem('sus_hat',$('hat').value);
+$('name').value=localStorage.getItem('sus_name')||'';$('hat').value=localStorage.getItem('sus_hat')||'';$('hat').onchange=()=>localStorage.setItem('sus_hat',$('hat').value);$('sfxOn').checked=localStorage.getItem('sus_sfx')!='0';$('sfxOn').onchange=()=>localStorage.setItem('sus_sfx',$('sfxOn').checked?'1':'0');
 
 function connect(first){$('err').textContent='';const nm=$('name').value.trim();localStorage.setItem('sus_name',nm);
  ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host);
@@ -283,7 +291,7 @@ $('bQuick').onclick=()=>connect({t:'quick'});
 $('bCreate').onclick=()=>connect({t:'create'});
 $('bJoin').onclick=()=>{const c=$('code').value.trim();if(c.length<5){$('err').textContent='Enter a 5-letter code.';return}connect({t:'join',code:c})};
 $('bStart').onclick=()=>send({t:'start'});
-$('selMap').onchange=$('selMode').onchange=()=>send({t:'opts',map:$('selMap').value,mode:$('selMode').value});
+$('selMap').onchange=$('selMode').onchange=$('selRounds').onchange=$('selDiff').onchange=()=>send({t:'opts',map:$('selMap').value,mode:$('selMode').value,rounds:+$('selRounds').value,diff:$('selDiff').value});
 $('gfx').value=GFX;$('gfx').onchange=e=>{localStorage.setItem('sus_gfx',e.target.value);localStorage.setItem('sus_name',$('name').value);location.reload()};
 $('botsOn').onchange=e=>send({t:'bots',on:e.target.checked});
 $('bLeave').onclick=()=>location.reload();
@@ -295,6 +303,8 @@ function drawMap(){const cv=$('mini'),dpr=Math.min(devicePixelRatio,2),S=cv.clie
  for(const r of M.rooms){g.fillStyle=r.color+'cc';g.fillRect(X(r.x0),X(r.z0),M.R*k,M.R*k);g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=1;g.strokeRect(X(r.x0)+.5,X(r.z0)+.5,M.R*k-1,M.R*k-1);
   g.fillStyle='rgba(0,0,0,.75)';g.font=`bold ${Math.max(8,S/24)|0}px Inter`;g.textAlign='center';g.fillText(r.name,X(r.cx),X(r.cz)+4)}
  if(scanT>0)for(const id of scanIds){const p=P.get(id);if(!p||!p.alive||!p.av)continue;const x=X(p.av.g.position.x),y=X(p.av.g.position.z);g.strokeStyle='#4ff';g.lineWidth=2;g.beginPath();g.arc(x,y,7+Math.sin(performance.now()/150)*2,0,7);g.stroke();g.fillStyle=p.color;g.beginPath();g.arc(x,y,4,0,7);g.fill();g.fillStyle='#fff';g.font='bold 10px Inter';g.textAlign='center';g.fillText(p.name,x,y-10)}
+ for(const o of orbs.values()){g.fillStyle=o.kind=='shield'?'#40e0ff':'#ffa030';g.beginPath();g.arc(X(o.x),X(o.z),3.5,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=1;g.stroke()}
+ for(const q of pings){const r=(performance.now()/400+q.id)%1*10+4;g.strokeStyle=q.color;g.globalAlpha=Math.min(1,q.t);g.lineWidth=2;g.beginPath();g.arc(X(q.x),X(q.z),r,0,7);g.stroke();g.fillStyle=q.color;g.beginPath();g.arc(X(q.x),X(q.z),3,0,7);g.fill();if(S>200){g.fillStyle='#fff';g.font='bold 10px Inter';g.textAlign='center';g.fillText(q.name,X(q.x),X(q.z)-14)}g.globalAlpha=1}
  const ghost=me&&!me.alive;
  if(ghost){for(const b of bodies){g.strokeStyle='#ff3b3b';g.lineWidth=2;const x=X(b.x),y=X(b.z);g.beginPath();g.moveTo(x-4,y-4);g.lineTo(x+4,y+4);g.moveTo(x+4,y-4);g.lineTo(x-4,y+4);g.stroke()}
   for(const p of P.values())if(p.alive&&p.id!=myId&&p.av){g.fillStyle=p.color;g.beginPath();g.arc(X(p.av.g.position.x),X(p.av.g.position.z),S>300?6:4,0,7);g.fill();if(S>300){g.fillStyle='#fff';g.font='11px Inter';g.fillText(p.name,X(p.av.g.position.x),X(p.av.g.position.z)-9)}}}
@@ -305,15 +315,19 @@ function showScr(id){for(const s of document.querySelectorAll('.scr'))s.classLis
 const QC=[['Where is everyone?',0],['Who is the imposter?',0],['I\'m in {room}',1],['Follow me!',0],['Stay here',0],['Body in {room}!',1],['I\'m innocent',0],['What do you know?',0]];
 function quick(i){if(!me||state=='end')return;const q=QC[i];if(!q)return;let t=q[0];if(q[1])t=t.replace('{room}',MAPLIB.areaOf(M,me.x,me.z));send({t:'chat',text:t})}
 (function(){const d=$('qc');QC.forEach((q,i)=>{const b=document.createElement('button');b.innerHTML=`<b>${i+1}</b>${q[0].replace(' {room}','').replace('{room}','here').replace('!','')}`;b.onpointerdown=e=>{e.preventDefault();e.stopPropagation()};b.onclick=()=>quick(i);d.appendChild(b)})})();
-function clearWorld(){emotes=[];for(const p of P.values())if(p.av)scene.remove(p.av.g);P.clear();for(const b of bodies)scene.remove(b.g);bodies.length=0}
-function onMsg(m){
+function clearWorld(){emotes=[];for(const o of orbs.values())scene.remove(o.g);orbs.clear();boostT=0;pings=[];for(const p of P.values())if(p.av)scene.remove(p.av.g);P.clear();for(const b of bodies)scene.remove(b.g);bodies.length=0}
+function beep(f,d,type,v,to){if(!$('sfxOn').checked)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state=='suspended')AC.resume();const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime;o.type=type||'sine';o.frequency.setValueAtTime(f,n);if(to)o.frequency.exponentialRampToValueAtTime(to,n+d);g.gain.setValueAtTime(v||.12,n);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(n+d)}catch(e){}}
+function sfx(m){const t=m.t;if(t=='shot')beep(300,.18,'sawtooth',.1,60);else if(t=='dead')beep(220,.5,'triangle',.14,50);else if(t=='got')[660,880,1100].forEach((f,i)=>setTimeout(()=>beep(f,.15,'sine',.1),i*70));else if(t=='lights')beep(90,.6,'square',.08,40);else if(t=='boo'||t=='booed')beep(500,.7,'sine',.1,180);else if(t=='mping')beep(880,.12,'triangle',.1);else if(t=='shield')beep(m.on?740:200,.2,'triangle',.1);else if(t=='scan')beep(1200,.4,'sine',.08,600);else if(t=='end')[523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.3,'triangle',.12),i*140))}
+function confetti(){const c=document.createElement('canvas');c.width=innerWidth;c.height=innerHeight;c.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:99';document.body.appendChild(c);const x=c.getContext('2d'),cols=['#ff4d6d','#ffd166','#4cc9f0','#80ed99','#c77dff'],ps=Array.from({length:140},()=>({x:Math.random()*c.width,y:-Math.random()*c.height*.5,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:4+Math.random()*5,c:cols[Math.random()*5|0],a:Math.random()*6}));let t=0;
+ (function f(){t++;x.clearRect(0,0,c.width,c.height);for(const p of ps){p.x+=p.vx;p.y+=p.vy;p.a+=.15;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);x.restore()}if(t<260)requestAnimationFrame(f);else c.remove()})()}
+function onMsg(m){try{sfx(m)}catch(e){}
  if(m.t=='err'){$('err').textContent=m.msg;ws.close();state='menu';return}
  if(m.t=='you'){myId=m.id;MAPI=m.maps;MODEI=Object.fromEntries(m.modes.map(x=>[x.id,x]));$('selMap').innerHTML=m.maps.map(x=>`<option value="${x.id}">${x.title}</option>`).join('');$('selMode').innerHTML=m.modes.map(x=>`<option value="${x.id}">${x.title}</option>`).join('');return}
  if(m.t=='lobby'){lobby=m;state='lobby';if(m.map&&m.map!=curMap)buildWorld(m.map);LOOK='classic';applyLook();showScr('lobby');$('hud').style.display='none';if(document.pointerLockElement)document.exitPointerLock();clearWorld();
   $('lcode').querySelector('span').textContent=m.code;$('lcode').querySelector('small').textContent=(m.priv?'PRIVATE':'PUBLIC')+' SERVER CODE (CLICK TO COPY)';
-  $('plist').innerHTML=m.players.map(p=>`<div class=pl><span class=dot style="background:${p.color}"></span>${esc(p.name)}${p.id==m.host?' 👑':''}${p.bot?'<span class=bot>BOT</span>':''}</div>`).join('');
+  $('plist').innerHTML=m.players.map(p=>`<div class=pl><span class=dot style="background:${p.color}"></span>${esc(p.name)}${p.id==m.host?' 👑':''}${m.rn?` <small style="color:#889">${p.score||0} pts</small>`:''}${p.bot?'<span class=bot>BOT</span>':''}</div>`).join('');
   const isHost=m.host==myId;$('bStart').style.display=m.priv&&isHost?'block':'none';$('botsRow').style.display=m.priv&&isHost?'flex':'none';$('opts').style.display=m.priv&&isHost?'flex':'none';$('botsOn').checked=m.botsOn;
-  $('selMap').value=m.map;$('selMode').value=m.mode;{const mi=MODEI[m.mode],mt=(MAPI.find(x=>x.id==m.map)||{}).title;$('mdesc').innerHTML=mi?`<b>${esc(mt||'')}</b> · <b>${esc(mi.title)}</b><br>${esc(mi.desc)}`:''}
+  $('selMap').value=m.map;$('selMode').value=m.mode;$('selRounds').value=m.rounds;$('selDiff').value=m.diff;$('mrounds').innerHTML=`🏁 ${m.rn?'Round '+(m.rn+1)+' of '+m.rounds:m.rounds+' round'+(m.rounds>1?'s':'')+' per game'} · Bots: ${m.diff}`;{const mi=MODEI[m.mode],mt=(MAPI.find(x=>x.id==m.map)||{}).title;$('mdesc').innerHTML=mi?`<b>${esc(mt||'')}</b> · <b>${esc(mi.title)}</b><br>${esc(mi.desc)}`:''}
   $('lhelp').textContent=m.priv?(isHost?'Share the code with friends. You are the host (👑): pick a map and mode, then start. Max 8 players.':'Waiting for the host (👑) to start the game.'):(m.countdown!=null?`Game starts in ${m.countdown}s... friends can join with the code.`:'');return}
  if(m.t=='spectate'){if(m.map&&m.map!=curMap)buildWorld(m.map);MODE=m.mode||'classic';LOOK=MODE;applyLook();state='spec';showScr('none');$('hud').style.display='block';role='dead';alive(false);addChat({sys:1,text:'A round is in progress. You are spectating until the next round.'});return}
  if(m.t=='start'){if(m.map&&m.map!=curMap)buildWorld(m.map);MODE=m.mode||'classic';LOOK=MODE;applyLook();clearWorld();myId=m.you;role=m.role;cd=m.cd;timeLeft=m.time;state='play';showScr('none');$('hud').style.display='block';$('log').innerHTML='';abCd=20;dark=false;scanT=0;
@@ -324,6 +338,13 @@ function onMsg(m){
   banner(role=='imp'?`<span style="color:#ff3b3b">YOU ARE THE IMPOSTER</span><small>${mateNames.length?'Your partner: '+esc(mateNames.join(', '))+' · ':''}Eliminate everyone with Q. Don't get shot.</small>`
    :role=='sheriff'?'<span style="color:#ffcc33">YOU ARE THE SHERIFF</span><small>Only you have a gun. A wrong shot kills you.</small>'
    :`<span style="color:#5aa0ff">CREWMATE</span><small>${MODE=='sheriff'?'Protect the Sheriff and help find the imposter.':MODE=='blackout'?'Lights out! Stay close to the lamps.':'Find the imposter and shoot them. Wrong shot = you both die.'}</small>`,4500);return}
+ if(m.t=='orb'){addOrb(m);return}
+ if(m.t=='orbgone'){const o=orbs.get(m.id);if(o){scene.remove(o.g);orbs.delete(m.id)}return}
+ if(m.t=='shield'){setShield(P.get(m.id),!!m.on);if(m.id==myId)banner(m.on?'<span style="color:#40e0ff">SHIELD UP 🛡️</span><small>It blocks the next attack.</small>':'<span style="color:#40e0ff">SHIELD BROKE</span>',1800);return}
+ if(m.t=='got'){if(m.kind=='speed'){boostT=8;banner('<span style="color:#ffa030">SPEED BOOST ⚡</span><small>8 seconds of extra speed!</small>',1800)}return}
+ if(m.t=='boo'){banner('<span style="color:#cde">BOO! 👻</span><small>A ghost is haunting you...</small>',1800);renderer.domElement.animate([{transform:'translate(0,0)'},{transform:'translate(-9px,5px)'},{transform:'translate(8px,-6px)'},{transform:'translate(-5px,-4px)'},{transform:'translate(0,0)'}],{duration:300,iterations:2});return}
+ if(m.t=='booed'){banner('<span style="color:#cde">BOO! 👻</span><small>'+(m.n?'You scared '+m.n+' '+(m.n>1?'players':'player'):'Nobody was close enough')+'</small>',1800);return}
+ if(m.t=='mping'){pings=pings.filter(q=>q.id!=m.id);pings.push({id:m.id,x:m.x,z:m.z,color:m.color,name:m.name,t:6});addChat({sys:1,text:`📍 ${m.name} pinged ${m.a}`});return}
  if(m.t=='emote'){emoteBubble(P.get(m.id),m.e);return}
  if(m.t=='abilcd'){abCd=m.v;return}
  if(m.t=='lights'){dark=!m.on;LOOK=m.on?MODE:'blackout';applyLook();if(!m.on)banner('<span style="color:#ffd166">LIGHTS OUT!</span><small>Someone sabotaged the lights...</small>',2500);return}
@@ -339,8 +360,10 @@ function onMsg(m){
   oof();if(m.id==myId){alive(false);banner(m.how=='misfire'?'<span style="color:#ff3b3b">WRONG PERSON</span><small>They were innocent. You both died.</small>':m.how=='knife'?'<span style="color:#ff3b3b">YOU WERE KILLED</span><small>Now you\'re a ghost. Watch and chat with other ghosts.</small>':'<span style="color:#ff3b3b">YOU WERE SHOT</span><small>You\'re a ghost now.</small>',4000)}return}
  if(m.t=='left'){const p=P.get(m.id);if(p){if(p.av)scene.remove(p.av.g);P.delete(m.id)}return}
  if(m.t=='end'){state='end';LOOK=MODE;dark=false;applyLook();if(document.pointerLockElement)document.exitPointerLock();const won=(m.winner=='imp')==(role=='imp');
-  $('eT').innerHTML=m.winner=='imp'?'<span style="color:#ff3b3b">IMPOSTER WINS</span>':'<span style="color:#5aa0ff">CREW WINS</span>';$('eW').textContent=m.why+(role=='dead'?'':won?'  You won!':'  You lost.');$('eI').innerHTML=`The imposter${m.impName.includes('&')?'s were':' was'} <b>${esc(m.impName)}</b>`;const rl={imp:'🔪 Imposter',sheriff:'⭐ Sheriff',crew:'Crew'};$('eB').innerHTML='<tr><th>Player</th><th>Role</th><th>Kills</th><th>Round</th><th>Total</th></tr>'+(m.board||[]).map(r=>`<tr class="${r.id==myId?'me':''}"><td><span style="color:${r.color}">●</span> ${esc(r.name)}${r.won?' 🏆':''}</td><td>${rl[r.role]||''}${r.alive?'':' 💀'}</td><td>${r.kills}</td><td>+${r.pts}</td><td>${r.total==null?'–':r.total}</td></tr>`).join('');
+  $('eT').innerHTML=m.winner=='imp'?'<span style="color:#ff3b3b">IMPOSTER WINS</span>':'<span style="color:#5aa0ff">CREW WINS</span>';$('eW').textContent=m.why+(role=='dead'?'':won?'  You won!':'  You lost.');$('eI').innerHTML=`The imposter${m.impName.includes('&')?'s were':' was'} <b>${esc(m.impName)}</b>`;const rl={imp:'🔪 Imposter',sheriff:'⭐ Sheriff',crew:'Crew'};$('eB').innerHTML='<tr><th>Player</th><th>Role</th><th>Kills</th><th>Round</th><th>Total</th></tr>'+(m.board||[]).map(r=>`<tr class="${r.id==myId?'me':''}"><td><span style="color:${r.color}">●</span> ${esc(r.name)}${r.won?' 🏆':''}${r.title?'<small>'+esc(r.title)+'</small>':''}</td><td>${rl[r.role]||''}${r.alive?'':' 💀'}</td><td>${r.kills}</td><td>+${r.pts}</td><td>${r.total==null?'–':r.total}</td></tr>`).join('');
   $('eL').innerHTML=(m.log||[]).length?'<b style="color:#889">HOW IT WENT</b>'+m.log.map(l=>`<div>${Math.floor(l.t/60)}:${String(l.t%60).padStart(2,'0')} · ${esc(l.text)}</div>`).join(''):'';
+  $('eR').textContent=m.rounds?`ROUND ${m.rn} OF ${m.rounds}`:'';
+  if(m.final&&m.stand&&m.stand.length){$('eF').innerHTML=`<h2>🏆 ${esc(m.stand[0].name)} wins the game!</h2>`+m.stand.map((r,i)=>`<div>${['🥇','🥈','🥉'][i]||(i+1)+'.'} <span style="color:${r.color}">●</span> ${esc(r.name)} · ${r.total} pts</div>`).join('');confetti()}else $('eF').innerHTML='';
   showScr('end');return}
 }
 function alive(v){if(!v){$('role').className='pill dead';$('role').textContent='👻 GHOST'}if(me)me.alive=v}
@@ -357,7 +380,8 @@ function tracer(a,b){const l=new THREE.Line(new THREE.BufferGeometry().setFromPo
 // ---------- input ----------
 addEventListener('keydown',e=>{if(touchMode)setMode(false);if(e.code=='Enter'&&(state=='play'||state=='spec'||state=='end')){if(chatting){const v=$('chatin').value.trim();if(v)send({t:'chat',text:v});$('chatin').value='';$('chatin').blur();chatting=false}else{chatting=true;$('chatin').focus()}e.preventDefault();return}
  if(chatting)return;if(/^Digit[1-8]$/.test(e.code)&&!e.repeat&&(state=='play'||state=='spec'))quick(+e.code[5]-1);
- if(state=='play'&&me&&me.alive&&!e.repeat){const ei='KeyZ,KeyX,KeyV,KeyB'.split(',').indexOf(e.code);if(ei>=0)send({t:'emote',e:ei});if(e.code=='KeyE')send({t:'abil'})}
+ if(state=='play'&&me&&me.alive&&!e.repeat){const ei='KeyZ,KeyX,KeyV,KeyB'.split(',').indexOf(e.code);if(ei>=0)send({t:'emote',e:ei});if(e.code=='KeyE')send({t:'abil'});if(e.code=='KeyP')send({t:'mping'})}
+ if(state=='play'&&me&&!me.alive&&!e.repeat&&e.code=='KeyE')send({t:'abil',x:me.x,z:me.z})
  K[e.code]=true;if(/^(Key[WASD]|Arrow)/.test(e.code))keyUsed=true;if(e.code=='Space'||e.code.startsWith('Arrow'))e.preventDefault();if((e.code=='Space'||e.code=='KeyF')&&!e.repeat&&me&&me.alive)tryShoot();if(e.code=='KeyM'){bigMap=!bigMap;$('mini').classList.toggle('big',bigMap)}if(e.code=='KeyQ')tryKill()});
 addEventListener('keyup',e=>K[e.code]=false);
 $('chatin').onfocus=()=>chatting=true;$('chatin').onblur=()=>chatting=false;
@@ -377,7 +401,7 @@ if(TOUCH){const cv=renderer.domElement;
  const tap=(id,fn)=>$(id).addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();fn()},{passive:false});
  const hold=(id,code)=>{$(id).addEventListener('touchstart',e=>{e.preventDefault();K[code]=true},{passive:false});$(id).addEventListener('touchend',()=>K[code]=false)};
  tap('tShoot',()=>tryShoot());tap('tKill',()=>tryKill());tap('tMap',()=>{bigMap=!bigMap;$('mini').classList.toggle('big',bigMap)});
- tap('tChat',()=>{const v=prompt('Chat:');if(v&&v.trim())send({t:'chat',text:v.trim()})});tap('tAbil',()=>send({t:'abil'}));let emoI=0;tap('tEmo',()=>send({t:'emote',e:emoI++%4}));hold('tUp','Space');hold('tDown','KeyC')}
+ tap('tChat',()=>{const v=prompt('Chat:');if(v&&v.trim())send({t:'chat',text:v.trim()})});tap('tAbil',()=>send(me&&!me.alive?{t:'abil',x:me.x,z:me.z}:{t:'abil'}));let emoI=0;tap('tEmo',()=>send({t:'emote',e:emoI++%4}));hold('tUp','Space');hold('tDown','KeyC')}
 // ---------- input mode: switches live between touch and keyboard/mouse (Chromebooks have both) ----------
 let touchMode=null,keyUsed=false;
 function setMode(t){if(t===touchMode)return;touchMode=t;document.body.classList.toggle('touch',t);
@@ -403,7 +427,8 @@ function collide(x,z){const r=.4;for(const w of solids){const nx=Math.max(w.x0,M
 let last=performance.now(),hudT=0,aimCache=null;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if((state=='play'||state=='spec'||state=='end')&&me){
-  cd-=dt;shotCd-=dt;abCd-=dt;scanT-=dt;
+  cd-=dt;shotCd-=dt;abCd-=dt;scanT-=dt;boostT-=dt;for(const q of pings)q.t-=dt;pings=pings.filter(q=>q.t>0);
+  for(const o of orbs.values()){o.g.position.y=1.1+Math.sin(performance.now()/300+o.x)*.2;o.g.rotation.y+=dt*2;if(state=='play'&&me.alive&&o.sent<=0&&Math.hypot(o.x-me.x,o.z-me.z)<1.5){o.sent=1;send({t:'orb',id:[...orbs.entries()].find(e=>e[1]===o)[0]})}if(o.sent>0)o.sent-=dt}
   for(const o of emotes){o.t-=dt;o.s.position.y+=dt*.3;o.s.material.opacity=Math.max(0,Math.min(1,o.t))}emotes=emotes.filter(o=>o.t>0||(o.g.remove(o.s),false));
   if(!chatting){yaw+=((K.ArrowLeft?1:0)-(K.ArrowRight?1:0))*2.2*dt;pitch=Math.max(-1.2,Math.min(.9,pitch+((K.ArrowUp?1:0)-(K.ArrowDown?1:0))*1.4*dt))}
   if(!me.alive&&!chatting){// ghost: fly fast through everything
@@ -411,7 +436,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
    me.x+=(Math.sin(yaw)*cp*f-Math.cos(yaw)*s)*sp;me.z+=(Math.cos(yaw)*cp*f+Math.sin(yaw)*s)*sp;me.y=Math.max(.5,Math.min(80,me.y+(Math.sin(pitch)*f+u)*sp))}
   else if(!chatting&&state!='end'){const [f,s]=axes(),fx=Math.sin(yaw),fz=Math.cos(yaw),rx=-Math.cos(yaw),rz=Math.sin(yaw);
    let mx=fx*f+rx*s,mz=fz*f+rz*s;const l=Math.hypot(mx,mz);
-   if(l>0){const sp=(me.alive?(K.ShiftLeft?7.5:5):9)*dt;me.x+=mx/l*sp;me.z+=mz/l*sp;if(me.alive)[me.x,me.z]=collide(me.x,me.z);walkPh+=dt*10}
+   if(l>0){const sp=(me.alive?(K.ShiftLeft?7.5:5):9)*(boostT>0?1.45:1)*dt;me.x+=mx/l*sp;me.z+=mz/l*sp;if(me.alive)[me.x,me.z]=collide(me.x,me.z);walkPh+=dt*10}
    me.ry=Math.atan2(mx||fx,mz||fz);if(l==0)me.ry=yaw}
   if(me.alive&&state=='play'){me.av.g.position.set(me.x,0,me.z);me.av.g.rotation.y=me.ry;sendT-=dt;if(sendT<=0){sendT=.066;send({t:'pos',x:me.x,z:me.z,ry:me.ry})}}
   for(const p of P.values()){if(p.id==myId||!p.alive||!p.av)continue;const g=p.av.g;const ox=g.position.x,oz=g.position.z;g.position.x+=(p.tx-ox)*Math.min(1,dt*12);g.position.z+=(p.tz-oz)*Math.min(1,dt*12);
@@ -433,8 +458,8 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   $('timer').textContent='⏱ '+Math.floor(timeLeft/60)+':'+String(timeLeft%60).padStart(2,'0');
   $('alive').textContent='👥 '+[...P.values()].filter(p=>p.alive).length+' alive';
   let acts='';if(state=='play'&&me.alive){if(canShoot())acts+=`<div class="act${shotCd>0?' off':''}">🔫 CLICK / SPACE: SHOOT</div>`;if(role=='imp'){const v=nearVictim();acts+=cd>0?`<div class="act off">🔪 KILL IN ${Math.ceil(cd)}s</div>`:`<div class="act kill${v?'':' off'}">🔪 Q: KILL${v?' '+esc(v.name):''}</div>`}}
-  if(state=='play'&&me.alive){const ok=abCd<=0;if(role=='imp'){if(MODE!='blackout')acts+=dark?'<div class="act off">💡 LIGHTS ARE OUT</div>':ok?'<div class="act kill">💡 E: LIGHTS OUT</div>':`<div class="act off">💡 LIGHTS IN ${Math.ceil(abCd)}s</div>`}else acts+=ok?'<div class="act">📡 E: RADAR PING</div>':`<div class="act off">📡 RADAR IN ${Math.ceil(abCd)}s</div>`}
-  if(state=='play'&&!me.alive)acts='<div class="act">👻 WASD FLY · SPACE UP · C DOWN · SHIFT = FAST</div>';
+  if(state=='play'&&me.alive){const ok=abCd<=0;if(me.shield)acts+='<div class="act">🛡️ SHIELD ACTIVE</div>';if(boostT>0)acts+=`<div class="act">⚡ BOOST ${Math.ceil(boostT)}s</div>`;if(role=='imp'){if(MODE!='blackout')acts+=dark?'<div class="act off">💡 LIGHTS ARE OUT</div>':ok?'<div class="act kill">💡 E: LIGHTS OUT</div>':`<div class="act off">💡 LIGHTS IN ${Math.ceil(abCd)}s</div>`}else acts+=ok?'<div class="act">📡 E: RADAR PING</div>':`<div class="act off">📡 RADAR IN ${Math.ceil(abCd)}s</div>`}
+  if(state=='play'&&!me.alive)acts='<div class="act">👻 WASD FLY · SPACE UP · C DOWN · SHIFT = FAST · E = BOO</div>';
   if($('acts').innerHTML!=acts)$('acts').innerHTML=acts;
   $('click').style.display=locked||state=='end'||touchMode||keyUsed?'none':'block';
   if(slow)drawMap();
