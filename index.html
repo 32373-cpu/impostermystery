@@ -6,7 +6,8 @@
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#0d1117;font-family:Inter,Segoe UI,sans-serif;color:var(--ink)}
 canvas{display:block}
-.scr{position:fixed;inset:0;display:none;align-items:center}
+.scr{position:fixed;inset:0;display:none;align-items:flex-start;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:14px 0;box-sizing:border-box}.scr>.panel,.scr>div{margin-top:auto;margin-bottom:auto}
+.scr::-webkit-scrollbar,#log::-webkit-scrollbar{width:8px}.scr::-webkit-scrollbar-thumb,#log::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:4px}
 .scr.on{display:flex}
 #menu,#lobby{background:linear-gradient(90deg,rgba(8,10,16,.93) 0%,rgba(8,10,16,.7) 42%,rgba(8,10,16,0) 75%)}
 .panel{margin-left:7vw;width:min(520px,86vw);animation:in .5s ease}
@@ -40,7 +41,7 @@ kbd{background:#1c2230;border:1px solid #333c4d;border-bottom-width:3px;border-r
 #cross.hot{border-color:var(--red);transform:scale(1.2)}
 #aim{position:absolute;left:50%;top:calc(50% + 24px);transform:translateX(-50%);font-weight:800;text-shadow:0 2px 4px #000;font-size:15px}
 #chat{position:absolute;left:16px;bottom:16px;width:min(420px,60vw);pointer-events:auto}
-#log{max-height:240px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;margin-bottom:6px}
+#log{max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;margin-bottom:6px;pointer-events:auto}#log>:first-child{margin-top:auto}
 .msg{background:rgba(10,12,18,.62);padding:5px 10px;border-radius:8px;font-size:14px;width:fit-content;max-width:100%;animation:in .25s}
 .msg b{margin-right:6px}.msg.sys{color:#ffd166}.msg.dead{opacity:.6;font-style:italic}
 #chatin{font-size:14px;padding:9px 12px;background:rgba(10,12,18,.6);border-color:transparent}
@@ -71,7 +72,7 @@ select{background:#1c2230;color:#fff;border:2px solid #2a3140;border-radius:8px;
 #end p{font-size:20px;color:#dde}
 #qc{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}#qc button{font:600 12px Inter,sans-serif;color:#fff;background:rgba(10,12,18,.62);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:4px 9px;cursor:pointer}#qc button b{color:#ffd166;margin-right:4px}
 .touch #qc button{font-size:11px;padding:3px 6px}#tAbil{right:26px;bottom:215px;width:60px;height:60px;font-size:24px}#tEmo{right:100px;bottom:215px;width:60px;height:60px;font-size:24px}
-#end{overflow:auto;align-items:flex-start;padding:20px 0}#end h1{font-size:72px}
+#end{overflow-y:auto;align-items:flex-start;padding:20px 0}#end h1{font-size:72px}
 #eB{border-collapse:collapse;margin:8px auto;font-size:15px}#eB th,#eB td{padding:4px 12px;text-align:center}#eB th{color:#889;font-weight:600}#eB td:first-child,#eB th:first-child{text-align:left}#eB tr.me td{background:rgba(255,255,255,.1)}
 #eL{max-width:520px;margin:6px auto;text-align:left;font-size:14px;color:#cbd}#eL div{padding:1px 0}
 #eB small{color:#99a;display:block;font-size:12px}
@@ -244,10 +245,11 @@ const CALM=['smile','grin','cool','happy','sus'];
 
 // ---------- avatars ----------
 const RB=(w,h,d)=>new RoundedBoxGeometry(w,h,d,2,.06);
-const G_LEG=RB(.45,.9,.45),G_TOR=RB(.95,.9,.48),G_ARM=RB(.42,.9,.42),G_HEAD=RB(.62,.62,.62),G_FACE=new THREE.PlaneGeometry(.56,.56);
+const RBS=(w,h,d)=>new RoundedBoxGeometry(w,h,d,2,.02);
+const G_LEG=RBS(.44,.9,.44),G_TOR=RBS(.9,.9,.45),G_ARM=RBS(.44,.9,.44),G_HEAD=new THREE.CylinderGeometry(.27,.27,.5,24),G_FACE=new THREE.PlaneGeometry(.46,.46);
 function nameTag(n,col){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 34px Inter, sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='rgba(0,0,0,.7)';g.strokeText(n,128,32);g.fillStyle=col||'#fff';g.fillText(n,128,32);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true}));s.scale.set(2,.5,1);return s}
-function addHat(k,g){const c=(geo,col,y,z,basic)=>{const o=new THREE.Mesh(geo,basic?new THREE.MeshBasicMaterial({color:col}):mat(col));o.position.set(0,y,z||0);o.castShadow=true;g.add(o);return o};
+function addHat(k,g){const c=(geo,col,y,z,basic)=>{const o=new THREE.Mesh(geo,basic?new THREE.MeshBasicMaterial({color:col}):mat(col));o.position.set(0,y-.27,z||0);o.castShadow=true;g.add(o);return o};
  if(k=='cap'){c(new THREE.BoxGeometry(.74,.2,.74),'#d03030',2.7);c(new THREE.BoxGeometry(.7,.06,.4),'#a02020',2.62,.5)}
  if(k=='crown'){c(new THREE.CylinderGeometry(.36,.4,.3,5),'#ffd23a',2.75);for(let i=0;i<5;i++){const a=i/5*Math.PI*2,o=c(new THREE.ConeGeometry(.09,.25,6),'#ffd23a',2.99);o.position.x=Math.sin(a)*.32;o.position.z=Math.cos(a)*.32}}
  if(k=='tophat'){c(new THREE.CylinderGeometry(.55,.55,.07,16),'#18181c',2.66);c(new THREE.CylinderGeometry(.34,.34,.5,16),'#18181c',2.92);c(new THREE.CylinderGeometry(.35,.35,.1,16),'#c03030',2.76)}
@@ -255,24 +257,24 @@ function addHat(k,g){const c=(geo,col,y,z,basic)=>{const o=new THREE.Mesh(geo,ba
  if(k=='halo'){c(new THREE.TorusGeometry(.36,.05,8,22).rotateX(Math.PI/2),'#fff2a0',3.0,0,true)}}
 let emotes=[];const EMO=['😂','😱','👍','😡'];
 function emoteBubble(p,e){if(!p||!p.av||!p.alive)return;for(const o of emotes)if(o.p===p)o.t=0;const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.font='96px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(EMO[e]||'👍',64,70);
- const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));s.scale.set(1.5,1.5,1);s.position.y=p.hat?4.0:3.5;s.renderOrder=10;p.av.g.add(s);emotes.push({s,p,t:2.4,g:p.av.g})}
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));s.scale.set(1.5,1.5,1);s.position.y=p.hat?3.7:3.25;s.renderOrder=10;p.av.g.add(s);emotes.push({s,p,t:2.4,g:p.av.g})}
 let abCd=20,dark=false,scanIds=[],scanT=0,boostT=0,pings=[];const orbs=new Map();
 function addOrb(m){const col=m.kind=='shield'?'#40e0ff':'#ffa030',g=new THREE.Group();g.add(new THREE.Mesh(new THREE.SphereGeometry(.45,16,12),new THREE.MeshBasicMaterial({color:col})));
  g.add(new THREE.Mesh(new THREE.SphereGeometry(.75,16,12),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.25,depthWrite:false})));
  const r=new THREE.Mesh(new THREE.TorusGeometry(.9,.05,8,24).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:'#fff'}));g.add(r);g.position.set(m.x,1.1,m.z);scene.add(g);orbs.set(m.id,{g,kind:m.kind,x:m.x,z:m.z,sent:0})}
 function setShield(p,on){if(!p||!p.av)return;if(p.sh){p.av.g.remove(p.sh);p.sh=null}if(on&&p.alive){p.sh=new THREE.Mesh(new THREE.SphereGeometry(1.5,20,14),new THREE.MeshBasicMaterial({color:'#40e0ff',transparent:true,opacity:.28,depthWrite:false}));p.sh.position.y=1.5;p.av.g.add(p.sh)}p.shield=on}
-function avatar(p){const g=new THREE.Group(),shirt=mat(p.color),skin=mat('#f5cd3c'),pants=mat('#3a4a6a'),parts=[];
+function avatar(p){const g=new THREE.Group(),SK=['#f5cd30','#f5cd30','#e0ac69','#ffdbac','#c68642','#8d5524'],PC=['#2d6a3a','#2a3f8a','#3a3a44','#6a2a2a','#2a5a6a','#5a3a7a'],skin=mat(SK[p.id%SK.length]),shirt=mat(p.color),pants=mat(PC[(p.id*5+1)%PC.length]),parts=[];
  const mk=(geo,m,x,y,z,parent)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.userData.pid=p.id;(parent||g).add(o);parts.push(o);return o};
  const legs=[],arms=[];
- for(const sx of[-1,1]){const l=new THREE.Group();l.position.set(sx*.235,.9,0);g.add(l);mk(G_LEG,pants,0,-.45,0,l);mk(RB(.5,.2,.62),mat('#1b1b22'),0,-.82,.07,l);legs.push(l)}
- mk(G_TOR,shirt,0,1.35,0);mk(RB(.62,.78,.26),mat(p.color,{roughness:.8}),0,1.4,-.38);mk(RB(.98,.12,.5),mat('#2a2f3a'),0,.93,0);
- for(const sx of[-1,1]){const a=new THREE.Group();a.position.set(sx*.7,1.75,0);g.add(a);mk(G_ARM,sx>0?shirt:shirt,0,-.42,0,a);arms.push(a)}
+ for(const sx of[-1,1]){const l=new THREE.Group();l.position.set(sx*.225,.9,0);g.add(l);mk(G_LEG,pants,0,-.45,0,l);legs.push(l)}
+ mk(G_TOR,shirt,0,1.35,0);mk(RBS(.92,.1,.47),mat('#ffffff',{roughness:.8}),0,1.52,0);mk(RBS(.6,.62,.18),mat('#33343c'),0,1.4,-.32);
+ for(const sx of[-1,1]){const a=new THREE.Group();a.position.set(sx*.675,1.78,0);g.add(a);mk(G_ARM,skin,0,-.45,0,a);mk(RBS(.47,.34,.47),shirt,0,-.18,0,a);arms.push(a)}
  const gun=new THREE.Mesh(new THREE.BoxGeometry(.12,.18,.5),mat('#222'));gun.position.set(0,-.85,.2);arms[0].add(gun);
- mk(G_HEAD,skin,0,2.13,0);
+ mk(G_HEAD,skin,0,2.07,0);
  const HC=['#3a2414','#111111','#e8c050','#b03a1a','#6a4a2a','#f0f0f0','#3a6ae8','#e85a9a'],hc=mat(HC[p.id*7%HC.length]),hs=p.id%3;
- mk(RB(.68,.2,.68),hc,0,2.5,0);mk(RB(.68,hs==2?.62:.4,.16),hc,0,hs==2?2.15:2.3,-.28);if(hs==1)mk(RB(.7,.12,.3),hc,0,2.42,.36);
- const face=new THREE.Mesh(G_FACE,FACES[p.calm]);face.position.set(0,2.13,.312);g.add(face);
- const tag=nameTag(p.name,p.mate?'#ff6b6b':'#fff');tag.position.y=p.hat?3.35:2.85;g.add(tag);if(p.hat)addHat(p.hat,g);
+ if(hs==1){mk(RBS(.58,.12,.58),hc,0,2.36,0);mk(RBS(.58,.3,.1),hc,0,2.2,-.24)}if(hs==2){mk(RBS(.4,.22,.4),hc,0,2.46,0);mk(RBS(.58,.1,.58),hc,0,2.34,0)}
+ const face=new THREE.Mesh(G_FACE,FACES[p.calm]);face.position.set(0,2.07,.276);g.add(face);
+ const tag=nameTag(p.name,p.mate?'#ff6b6b':'#fff');tag.position.y=p.hat?3.1:2.65;g.add(tag);if(p.hat)addHat(p.hat,g);
  g.scale.setScalar(.8);scene.add(g);return{g,legs,arms,face,parts,tag}}
 
 // ---------- state ----------
@@ -368,7 +370,7 @@ function onMsg(m){try{sfx(m)}catch(e){}
 }
 function alive(v){if(!v){$('role').className='pill dead';$('role').textContent='👻 GHOST'}if(me)me.alive=v}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function addChat(m){const d=document.createElement('div');d.className='msg'+(m.sys?' sys':'')+(m.dead?' dead':'');d.innerHTML=m.sys?esc(m.text):`<b style="color:${m.color}">${m.dead?'👻 ':''}${esc(m.name)}</b>${esc(m.text)}`;$('log').appendChild(d);while($('log').children.length>12)$('log').firstChild.remove()}
+function addChat(m){const d=document.createElement('div');d.className='msg'+(m.sys?' sys':'')+(m.dead?' dead':'');d.innerHTML=m.sys?esc(m.text):`<b style="color:${m.color}">${m.dead?'👻 ':''}${esc(m.name)}</b>${esc(m.text)}`;$('log').appendChild(d);while($('log').children.length>80)$('log').firstChild.remove();$('log').scrollTop=$('log').scrollHeight}
 let banT=null;function banner(h,ms){$('banner').innerHTML=h;$('banner').style.opacity=1;clearTimeout(banT);banT=setTimeout(()=>$('banner').style.opacity=0,ms)}
 
 // ---------- audio ----------
