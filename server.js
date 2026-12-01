@@ -23,18 +23,19 @@ function rollPublic(g){g.map=rnd(ML.ids);g.mode=rnd(['classic','classic','duo','
 const canShoot=(g,p)=>g.mode!='sheriff'||p.role=='sheriff';
 const COLORS=['#e8403a','#3a7ae8','#3cc850','#f2c230','#a058e8','#f08a30','#30d0d0','#f478b8'];
 const BOTN=['Blocky','Nova','Pixel','Bacon','Turbo','Nugget','Ziggy','Captain','Waffles','Sprout','Muffin','Rex','Jelly','Biscuit','Ninja','Pickles','Taco','Bolt','Coco','Dino'];
+const HATS=['cap','crown','tophat','party','halo'];
 const games=new Map();let NID=1;
 const rnd=a=>a[Math.random()*a.length|0];
 function newCode(){let c;do{c=Math.random().toString(36).slice(2,7).toUpperCase()}while(c.length<5||games.has(c));return c}
 function botCount(h,on){if(h<=1)return MAXP-1;if(!on)return 0;return Math.max(0,Math.min(3,MAXP-h))}
-function newGame(priv){const g={code:newCode(),priv,players:[],botsOn:true,state:'lobby',host:null,t:0,bodies:[],chatQ:[],countdown:priv?null:15,map:'classic',mode:'classic'};if(!priv)rollPublic(g);games.set(g.code,g);return g}
+function newGame(priv){const g={code:newCode(),priv,players:[],botsOn:true,state:'lobby',host:null,t:0,bodies:[],chatQ:[],countdown:priv?null:15,map:'classic',mode:'classic',score:{},log:[],dark:0};if(!priv)rollPublic(g);games.set(g.code,g);return g}
 const humans=g=>g.players.filter(p=>!p.bot);
 function mkP(name,ws,bot){return{id:NID++,name,ws,bot,color:'#fff',x:0,z:0,ry:0,alive:true,role:'crew',sus:{},hs:{},seen:{},found:new Set(),path:[],cd:0,aimT:0,chatT:6+Math.random()*15,lastShot:-9,idle:0,repath:0}}
 function send(p,o){if(p.ws&&p.ws.readyState==1)p.ws.send(JSON.stringify(o))}
 function bc(g,o){const s=JSON.stringify(o);for(const p of g.players)if(p.ws&&p.ws.readyState==1)p.ws.send(s)}
 function fillBots(g){g.players=g.players.filter(p=>!p.bot);const n=botCount(g.players.length,g.botsOn),used=new Set(g.players.map(p=>p.name.toLowerCase()));
  const usedBase=new Set([...used].map(n=>n.replace(/[0-9]+$/,'')));
- for(let i=0;i<n;i++){let base;do{base=rnd(BOTN)}while(usedBase.has(base.toLowerCase()));usedBase.add(base.toLowerCase());const nm=base+(Math.random()<.4?(10+Math.random()*89|0):'');used.add(nm.toLowerCase());g.players.push(mkP(nm,null,true))}
+ for(let i=0;i<n;i++){let base;do{base=rnd(BOTN)}while(usedBase.has(base.toLowerCase()));usedBase.add(base.toLowerCase());const nm=base+(Math.random()<.4?(10+Math.random()*89|0):'');used.add(nm.toLowerCase());{const bp=mkP(nm,null,true);bp.hat=Math.random()<.5?rnd(HATS):'';g.players.push(bp)}}
  g.players.forEach((p,i)=>p.color=COLORS[i%COLORS.length])}
 function lobbyMsg(g){bc(g,{t:'lobby',map:g.map,mode:g.mode,code:g.code,priv:g.priv,host:g.host,botsOn:g.botsOn,countdown:g.countdown==null?null:Math.ceil(g.countdown),players:g.players.map(p=>({id:p.id,name:p.name,bot:p.bot,color:p.color}))})}
 const area=p=>ML.areaOf(M,p.x,p.z),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -43,21 +44,33 @@ function canSee(a,b){const d=dist(a,b);if(d>16)return false;return area(a)==area
 function start(g){g.M=MAPS[g.map]||MAPS.classic;M=g.M;const cfg=MODES[g.mode]||MODES.classic;g.round=cfg.round;g.killcd=cfg.killcd;fillBots(g);g.state='play';g.t=0;g.bodies=[];g.chatQ=[];
  const lob=M.rooms.find(r=>r.name==M.spawn)||M.rooms[0];
  g.players.forEach((p,i)=>{const a=i/g.players.length*Math.PI*2;Object.assign(p,{x:lob.cx+Math.cos(a)*3.5,z:lob.cz+Math.sin(a)*3.5,ry:0,alive:true,role:'crew',sus:{},hs:{},seen:{},found:new Set(),path:[],knows:null,aimT:0,victim:null,follow:null,stay:0,cd:0,lastShot:-9,idle:1+Math.random()*3,chatT:8+Math.random()*15})});
+ g.log=[];g.dark=0;g.players.forEach(p=>{p.st={kills:0,hits:0,mis:0};p.abT=20});
  const pool=g.players.slice(),nImp=Math.max(1,Math.min(cfg.imps,Math.floor((pool.length-1)/2))),imps=[];
  for(let i=0;i<nImp;i++){const k=pool.splice(Math.random()*pool.length|0,1)[0];k.role='imp';k.cd=Math.min(15,g.killcd);imps.push(k)}g.imp=imps[0].id;
  if(cfg.sheriff&&pool.length>=2)rnd(pool).role='sheriff';
- for(const p of g.players)send(p,{t:'start',you:p.id,role:p.role,cd:p.role=='imp'?Math.min(15,g.killcd):0,time:g.round,map:g.map,mode:g.mode,mates:p.role=='imp'?imps.filter(q=>q!==p).map(q=>q.id):[],players:g.players.map(q=>({id:q.id,name:q.name,bot:q.bot,color:q.color,x:q.x,z:q.z}))});if(cfg.sheriff)sys(g,'⭐ One crewmate is the Sheriff. Only they have a gun.')}
-function end(g,winner,why){if(g.state!='play')return;g.state='end';const imps=g.players.filter(p=>p.role=='imp');
- bc(g,{t:'end',winner,why,imp:g.imp,impName:imps.length?imps.map(p=>p.name).join(' & '):'(left)'});
+ for(const p of g.players)send(p,{t:'start',you:p.id,role:p.role,cd:p.role=='imp'?Math.min(15,g.killcd):0,time:g.round,map:g.map,mode:g.mode,mates:p.role=='imp'?imps.filter(q=>q!==p).map(q=>q.id):[],players:g.players.map(q=>({id:q.id,name:q.name,bot:q.bot,color:q.color,x:q.x,z:q.z,hat:q.hat||''}))});if(cfg.sheriff)sys(g,'⭐ One crewmate is the Sheriff. Only they have a gun.')}
+function board(g,winner){return g.players.filter(p=>p.st).map(p=>{const imp=p.role=='imp',won=(winner=='imp')==imp,s=p.st;
+  const pts=Math.max(0,(won?50:0)+s.kills*25+s.hits*40+(p.alive?15:0)-s.mis*20);if(!p.bot)g.score[p.id]=(g.score[p.id]||0)+pts;
+  return{id:p.id,name:p.name,color:p.color,bot:p.bot,role:p.role,alive:p.alive,won,kills:s.kills+s.hits,mis:s.mis,pts,total:p.bot?null:g.score[p.id]}}).sort((a,b)=>b.pts-a.pts)}
+function end(g,winner,why){if(g.state!='play')return;g.state='end';g.dark=0;const imps=g.players.filter(p=>p.role=='imp');let bd=[];try{bd=board(g,winner)}catch(e){console.error('board',e)}
+ bc(g,{t:'end',winner,why,imp:g.imp,impName:imps.length?imps.map(p=>p.name).join(' & '):'(left)',board:bd,log:(g.log||[]).slice(-10),dur:Math.round(g.t),mode:g.mode});
  setTimeout(()=>{if(!games.has(g.code)||g.state!='end')return;g.state='lobby';g.countdown=g.priv?null:15;if(!g.priv)rollPublic(g);fillBots(g);lobbyMsg(g)},9000)}
 function checkWin(g){if(g.state!='play')return;const imps=g.players.filter(p=>p.role=='imp'),ai=imps.filter(p=>p.alive);
  if(!ai.length)return end(g,'crew',imps.length>1?'All the imposters are dead.':imps.length?'The imposter is dead.':'The imposter left the game.');
  if(g.mode=='sheriff'){const sh=g.players.find(p=>p.role=='sheriff');if(sh&&!sh.alive)return end(g,'imp','The Sheriff is dead. Nobody can stop the imposter.')}
  if(g.players.filter(p=>p.alive&&p.role!='imp').length<=ai.length)end(g,'imp',`${ai.map(p=>p.name).join(' & ')} eliminated the crew.`)}
+function sabotage(g,p){if(g.state!='play'||g.mode=='blackout'||g.dark>0||!p.alive||p.role!='imp'||g.t<(p.abT||0))return;g.dark=10;p.abT=g.t+45;if(!p.bot)send(p,{t:'abilcd',v:45});bc(g,{t:'lights',on:false});sys(g,'💡 The lights went out!')}
+function radar(g,p){if(g.state!='play'||!p.alive||p.role=='imp'||g.t<(p.abT||0))return;p.abT=g.t+40;send(p,{t:'abilcd',v:40});send(p,{t:'scan',ids:g.players.filter(q=>q!==p&&q.alive&&dist(p,q)<20).map(q=>q.id)})}
 function sys(g,text){bc(g,{t:'chat',sys:1,text})}
 function say(g,b,text,delay){if(!b||typeof text!='string'||!text)return;g.chatQ.push({at:g.t+(delay==null?1+Math.random()*2.5:delay),id:b.id,text})}
 
-function die(g,p,how,by){if(!p.alive)return;p.alive=false;const a=area(p);g.bodies.push({id:p.id,name:p.name,x:p.x,z:p.z,a,t:g.t});
+function logEv(g,how,p,by,a){const t=Math.round(g.t);let x;
+ if(how=='knife'){x=`🔪 ${by.name} killed ${p.name} in ${a}`;if(by.st)by.st.kills++}
+ else if(how=='shot'){if(p.role=='imp'){x=`🎯 ${by.name} shot the imposter ${p.name}`;if(by.st)by.st.hits++}else x=`💥 ${by.name} shot innocent ${p.name}`}
+ else{x=`☠️ ${p.name} died from the misfire`;if(p.st)p.st.mis++}
+ (g.log=g.log||[]).push({t,text:x})}
+function die(g,p,how,by){if(!p.alive)return;p.alive=false;const a=area(p);g.bodies.push({id:p.id,name:p.name,x:p.x,z:p.z,a,t:g.t});try{logEv(g,how,p,by||p,a)}catch(e){}
+ if(how=='knife'&&by)for(const w of g.players)if(w.bot&&w.alive&&w!==by&&w.role!='imp'&&canSee(w,p)&&dist(w,p)<12&&Math.random()<.7)bc(g,{t:'emote',id:w.id,e:1});
  bc(g,{t:'dead',id:p.id,by:by?by.id:0,how,x:p.x,z:p.z});
  if(how=='knife')for(const w of g.players)if(w.bot&&w.alive&&w!==by&&w.role!='imp'&&canSee(w,p)&&dist(w,p)<12){w.knows=by;w.sus[by.id]=300;say(g,w,rnd([`${by.name} JUST KILLED ${p.name} IN ${a.toUpperCase()}!!`,`I SAW IT!! ${by.name} is the imposter!`,`${by.name} stabbed ${p.name}!! get them!`]),.5+Math.random())}}
 function shoot(g,s,t){if(g.state!='play'||!s.alive||!t||!t.alive||s===t||!canShoot(g,s))return;if(g.t-s.lastShot<.8||dist(s,t)>40)return;s.lastShot=g.t;
@@ -272,7 +285,8 @@ function nearestWp(x,z){const ar=ML.areaOf(M,x,z);let best=0,bd=1e9;for(let i=0;
 function pathTo(b,x,z){const s=nearestWp(b.x,b.z),e=nearestWp(x,z),prev=new Map([[s,-1]]),q=[s];
  while(q.length){const c=q.shift();if(c==e)break;for(const n of M.wps[c].n)if(!prev.has(n)){prev.set(n,c);q.push(n)}}
  const pts=[];let c=e;while(c!=null&&c!=-1){pts.unshift({x:M.wps[c].x,z:M.wps[c].z});c=prev.get(c)}pts.push({x,z});b.path=pts}
-function idleChat(g,b,alive){const a=area(b),r=rnd(alive)||b;let top=null,ts=30;for(const o of alive){const s=b.sus[o.id]||0;if(s>ts){ts=s;top=o}}
+function idleChat(g,b,alive){if(Math.random()<.15)bc(g,{t:'emote',id:b.id,e:rnd([0,2,3])});
+ const a=area(b),r=rnd(alive)||b;let top=null,ts=30;for(const o of alive){const s=b.sus[o.id]||0;if(s>ts){ts=s;top=o}}
  if(top&&b.role!='imp'&&Math.random()<.6)return say(g,b,rnd([`${top.name} is acting kinda sus`,`I don't trust ${top.name}`,`keep an eye on ${top.name} 👀`,`${top.name} where were you??`]),0);
  if(b.role=='imp'&&Math.random()<.3)return say(g,b,rnd([`${r.name} is sus ngl`,`${r.name} was following me...`,`I think it's ${r.name}`]),0);
  say(g,b,rnd([`${a} is clear`,`anyone in ${a}?`,`where is everyone??`,`I'm in ${a}`,`this is sus...`,`stick together guys`,`gun ready 🔫`,`who is it 👀`,`I trust ${r.name}`,`${r.name} where are you?`,`so quiet...`,`I'm scared lol`]),0)}
@@ -307,6 +321,8 @@ setInterval(()=>{const dt=.1;for(const g of games.values()){if(g.M)M=g.M;
  else if(g.state=='play'){g.t+=dt;
   for(const p of g.players){if(p.bot)botTick(g,p,dt);else if(p.role=='imp')p.cd-=dt;if(g.state!='play')break}
   if(g.state!='play')continue;
+  if(g.dark>0){g.dark-=dt;if(g.dark<=0){g.dark=0;bc(g,{t:'lights',on:true})}}
+  else if(g.mode!='blackout'&&g.t>20&&Math.random()<.004){const ib=g.players.find(p=>p.bot&&p.alive&&p.role=='imp');if(ib)sabotage(g,ib)}
   g.chatQ=g.chatQ.filter(m=>{if(m.at>g.t)return true;const b=g.players.find(p=>p.id==m.id);if(b&&b.alive){bc(g,{t:'chat',id:b.id,name:b.name,color:b.color,text:m.text});try{hear(g,b,m.text)}catch(e){console.error('hear',e)}}return false});
   if(g.t>=(g.round||ROUND))end(g,'crew','Time ran out. The imposter failed.');
   bc(g,{t:'s',time:Math.max(0,Math.ceil((g.round||ROUND)-g.t)),p:g.players.map(p=>[p.id,Math.round(p.x*100)/100,Math.round(p.z*100)/100,Math.round(p.ry*100)/100,p.alive?1:0])})}}},100);
@@ -322,7 +338,7 @@ wss.on('connection',ws=>{let me=null,g=null;
    if(m.t=='quick')gg=[...games.values()].find(x=>!x.priv&&x.state=='lobby'&&humans(x).length<MAXP)||newGame(false);
    else if(m.t=='create')gg=newGame(true);
    else{gg=games.get(String(m.code||'').trim().toUpperCase());if(!gg)return ws.send(JSON.stringify({t:'err',msg:'No server found with that code.'}));if(humans(gg).length>=MAXP)return ws.send(JSON.stringify({t:'err',msg:'That server is full (8/8).'}))}
-   g=gg;me=mkP(name,ws,false);send(me,{t:'you',id:me.id,maps:MAPINFO,modes:MODEINFO});
+   g=gg;me=mkP(name,ws,false);me.hat=HATS.includes(m.hat)?m.hat:'';send(me,{t:'you',id:me.id,maps:MAPINFO,modes:MODEINFO});
    if(g.state=='lobby'){g.players=g.players.filter(p=>!p.bot);g.players.push(me);if(!g.host||!g.players.some(p=>p.id==g.host))g.host=me.id;fillBots(g);lobbyMsg(g)}
    else{me.alive=false;me.color='#bbbbbb';g.players.push(me);send(me,{t:'spectate',code:g.code,map:g.map,mode:g.mode})}
    return}
@@ -333,7 +349,9 @@ wss.on('connection',ws=>{let me=null,g=null;
   else if(m.t=='pos'&&g.state=='play'&&me.alive){const x=+m.x,z=+m.z;if(isFinite(x)&&isFinite(z)){me.x=Math.max(-2,Math.min(M.W+2,x));me.z=Math.max(-2,Math.min(M.W+2,z));me.ry=+m.ry||0}}
   else if(m.t=='shoot')shoot(g,me,g.players.find(p=>p.id==m.id));
   else if(m.t=='kill')knife(g,me,g.players.find(p=>p.id==m.id));
-  else if(m.t=='chat'){const text=String(m.text||'').replace(/[<>]/g,'').trim().slice(0,120);if(!text)return;
+  else if(m.t=='abil'){if(me.role=='imp')sabotage(g,me);else radar(g,me)}
+  else if(m.t=='emote'&&g.state=='play'&&me.alive){const e=m.e|0;if(e<0||e>3)return;const nw=Date.now();if(nw-(me.lastEmo||0)<1200)return;me.lastEmo=nw;bc(g,{t:'emote',id:me.id,e})}
+  else if(m.t=='chat'){const text=String(m.text||'').replace(/[<>]/g,'').trim().slice(0,120);if(!text)return;const nw=Date.now();if(nw-(me.lastChat||0)<350)return;me.lastChat=nw;
    if(g.state=='play'&&!me.alive){for(const p of g.players)if(!p.bot&&!p.alive)send(p,{t:'chat',id:me.id,name:me.name,color:me.color,text,dead:1})}
    else{bc(g,{t:'chat',id:me.id,name:me.name,color:me.color,text});if(g.state=='play')try{hear(g,me,text)}catch(e){console.error('hear',e)}}}});
  ws.on('close',leave)});
