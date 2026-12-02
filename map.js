@@ -22,6 +22,12 @@ arctic:{title:'Arctic Base',cols:3,rows:3,spawn:'Hub',
  rooms:[['Mess Hall','#f0b44a','tile','#d8d0c0',['table','table','counter','crate']],['Radio','#7a7ae8','carpet','#3a4258',['computer','computer','couch','computer']],['Generator','#f2d240','metal','#7a7460',['generator','generator','barrel','crate']],
   ['Dorms','#ff8fa0','carpet','#5a4a5a',['bed','bed','bed','couch']],['Hub','#e8e4dc','wood','#8a6a4a',['plant','couch','plant','table']],['Science','#8ee05a','tile','#c8d4dc',['tank','computer','tank','computer']],
   ['Garage','#9a9a9a','concrete','#6a6a6e',['car','barrel','crate','barrel']],['Clinic','#5ab0f0','tile','#e8e8ec',['bed','bed','tank','counter']],['Cargo','#c8956a','concrete','#8a8478',['crate','crate','crate','barrel']]]}
+,
+neon:{title:'Neon City',cols:3,rows:3,spawn:'Plaza',
+ theme:{ground:['metal','#0c0a16'],fog:'#12081f',fogN:35,fogF:140,skyA:'#1a0a2e',skyB:'#05020c',sun:.35,sunC:'#ff7ad9',hemi:.45,hemiC:'#b080ff',hemiG:'#201030',wall:'#5a4a8a',trees:0,stars:1,exp:1.0},
+ rooms:[['Arcade','#ff5ad8','carpet','#3a1a4a',['computer','computer','computer','couch']],['Nightclub','#5ab0f0','tile','#1a2a4a',['couch','table','couch','plant']],['Rooftop','#8ee05a','concrete','#4a4a58',['tank','barrel','plant','tank']],
+  ['Noodle Bar','#f0b44a','wood','#6a3a22',['counter','table','counter','table']],['Plaza','#e8e4dc','tile','#6a7088',['plant','couch','plant','couch']],['Server Room','#3cc8e8','metal','#2a3040',['computer','generator','computer','generator']],
+  ['Back Alley','#9a9a9a','concrete','#33333a',['barrel','crate','barrel','car']],['Casino','#f2d240','carpet','#5a1a2a',['table','table','couch','table']],['Garden','#3cc850','tile','#8ab890',['plant','plant','table','plant']]]}
 };
 const ids=Object.keys(MAPS);
 function build(id){
@@ -45,7 +51,9 @@ function build(id){
   [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([sx,sz],i)=>{const k=rm.props[i];let w=2.4,d=2.4,h=1;
    if(k=='counter'){w=3.6;d=1.2;h=1.1}if(k=='table'){w=3;d=2;h=.9}if(k=='couch'){w=3;d=1.2;h=.9}if(k=='bed'){w=2;d=3.2;h=.8}if(k=='car'){w=2.4;d=4.2;h=1.5}
    if(k=='computer'){w=2.6;d=1.2;h=1.4}if(k=='tank'){w=1.8;d=1.8;h=2.4}if(k=='plant'){w=1.2;d=1.2;h=1.8}if(k=='generator'){w=2.4;d=2;h=2}if(k=='barrel'){w=1.6;d=1.6;h=1.2}if(k=='crate'){h=1.4}
-   const px=cx+sx*5,pz=cz+sz*5;props.push({kind:k,x0:px-w/2,z0:pz-d/2,x1:px+w/2,z1:pz+d/2,h,room:rm.name})})}
+   const px=cx+sx*5,pz=cz+sz*5;props.push({kind:k,x0:px-w/2,z0:pz-d/2,x1:px+w/2,z1:pz+d/2,h,room:rm.name})})
+  const EX={tile:['plant','barrel'],metal:['tank','barrel'],concrete:['barrel','barrel'],wood:['plant','barrel'],carpet:['plant','tank']}[rm.fk[0]]||['plant','barrel'];
+  [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([sx,sz],i)=>{const k=EX[(i+rm.r+rm.c)%2],w=k=='plant'?1.2:k=='tank'?1.8:1.6,h=k=='plant'?1.8:k=='tank'?2.4:1.2;const px=cx+sx*3.1,pz=cz+sz*3.1;props.push({kind:k,x0:px-w/2,z0:pz-w/2,x1:px+w/2,z1:pz+w/2,h,room:rm.name})})}
  const WX=cols*STEP-GAP,WZ=rows*STEP-GAP;
  return{id,title:def.title,theme:def.theme,spawn:def.spawn,rooms,walls,wps,props,halls,R,N:Math.max(cols,rows),STEP,W:Math.max(WX,WZ),WX,WZ};
 }

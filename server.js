@@ -17,9 +17,10 @@ const MODES={
  duo:{title:'Double Trouble',desc:'2 imposters who know each other. Crew must find them both.',imps:2,round:300,killcd:25},
  sheriff:{title:'Sheriff',desc:'Only ONE crewmate (the Sheriff) has a gun. If the Sheriff dies, the imposter wins.',imps:1,sheriff:1,round:300,killcd:25},
  blitz:{title:'Blitz',desc:'Short 2:30 round and a fast-killing imposter. No time to waste.',imps:1,round:150,killcd:10},
+ frenzy:{title:'Frenzy',desc:'2 imposters with a fast kill timer and a short 3:20 round. Pure chaos.',imps:2,round:200,killcd:12},
  blackout:{title:'Blackout',desc:'The lights are out. You can only see what is close to you.',imps:1,round:300,killcd:20}};
 const MAPINFO=ML.ids.map(id=>({id,title:ML.titles[id]})),MODEINFO=Object.entries(MODES).map(([id,m])=>({id,title:m.title,desc:m.desc}));
-function rollPublic(g){g.map=rnd(ML.ids);g.mode=rnd(['classic','classic','duo','sheriff','blitz','blackout'])}
+function rollPublic(g){g.map=rnd(ML.ids);g.mode=rnd(['classic','classic','duo','sheriff','blitz','blackout','frenzy'])}
 const canShoot=(g,p)=>g.mode!='sheriff'||p.role=='sheriff';
 const COLORS=['#e8403a','#3a7ae8','#3cc850','#f2c230','#a058e8','#f08a30','#30d0d0','#f478b8'];
 const BOTN=['Blocky','Nova','Pixel','Bacon','Turbo','Nugget','Ziggy','Captain','Waffles','Sprout','Muffin','Rex','Jelly','Biscuit','Ninja','Pickles','Taco','Bolt','Coco','Dino'];
@@ -308,6 +309,12 @@ function hear(g,from,text){const low=norm(text,g);const accuse=/\b(sus|imposter|
  if(clears&&!from.bot)for(const p of named)for(const b of g.players)if(b.bot&&b.alive&&b!==p&&b.role!='imp'&&b.knows!==p)b.sus[p.id]=Math.max(0,(b.sus[p.id]||0)-8);
  if(from.bot)return; // bots only answer humans (avoids endless bot chatter)
  const live=g.players.filter(b=>b.bot&&b.alive);if(!live.length)return;
+ if(/\b(come|follow me|join me|over here|come over|get over here|stick with me|stay close|with me)\b/.test(low)&&!findRoom(low)&&!/\b(kill|shoot|imposter|sus|body)\b/.test(low)){
+  const addr=named.filter(p=>p.bot&&p.alive),all=/\b(everyone|everybody|guys|all|team|crew)\b/.test(low);
+  const pool=(addr.length?addr:live.slice().sort((x,y)=>dist(x,from)-dist(y,from)).slice(0,all?live.length:2)).filter(b=>!b.order);
+  pool.forEach((b,i)=>{b.follow=from;b.followT=30;b.stay=0;b.check=null;b.victim=b.role=='imp'?null:b.victim;pathTo(b,from.x,from.z);b.idle=2;
+   say(g,b,rnd(['coming!','on my way','omw 🏃',"I'm coming",'be right there','coming to you']),.8+i*.9)});
+  if(pool.length)return}
  let resp=named.filter(p=>p.bot&&p.alive);const others=named.filter(p=>!resp.includes(p)||named.length>1);
  if(resp.length){const r=resp[0];const rest=named.filter(p=>p!==r);
   if(!rest.length&&/imp|sus|kill|did it|murder|liar|shoot/.test(low)&&!/\b(who|where|what|how|why|when|which|should)\b/.test(low)){say(g,r,rnd(["it wasn't me!!","what?? I was in "+area(r),"no way, I'm innocent","why me 😭","stop lying "+from.name,"I'm crew I swear"]));return}
@@ -361,7 +368,7 @@ function teamHear(g,from,text){const raw=text.toLowerCase(),low=norm(text,g);
     b.order={type:'kill',tid:c.id,until:g.t+60,t0:g.t,force:/\b(now|asap|quick|quickly|hurry|right now|fast)\b/.test(raw)};b.victim=null;b.follow=null;b.stay=0;
     teamSay(g,b,rnd([`no name? ok, I'll take ${c.name}, the closest`,`going for ${c.name}`,`${c.name} it is 🔪`]))}
    continue}
-  if(/follow me|come (here|to me|with me)|stay close|\bjoin me\b/.test(raw)){b.order=null;b.victim=null;b.follow=from;b.followT=40;b.stay=0;teamSay(g,b,rnd(['coming','omw','ok, right behind you']));continue}
+  if(/\b(come|kom|komm|ven|follow|volg|stay close|join me|over here|with me)\b/.test(raw)){b.order={type:'come',pid:from.id,until:g.t+45,t0:g.t};b.victim=null;b.follow=null;b.stay=0;pathTo(b,from.x,from.z);teamSay(g,b,rnd(['coming','omw','ok, right behind you']));continue}
   if(/cooldown|\bcd\b|ready|can you kill|your kill/.test(raw)){teamSay(g,b,cdTxt);continue}
   if(/where (are|r) you|your (room|location)/.test(raw)){teamSay(g,b,`I'm in ${area(b)}`);continue}
   if(/where is everyone|who is (alive|left)|who'?s (alive|left)|who is around|who is near/.test(raw)){const l=crew.slice(0,4).map(p=>`${p.name} (${area(p)})`);teamSay(g,b,l.length?'alive crew: '+l.join(', '):'nobody left');continue}
@@ -381,6 +388,7 @@ function impOrder(g,b,alive){const o=b.order;if(!o)return null;if(g.t>o.until||!
   if(dist(b,v)<1.8&&b.cd<=0){strike(g,b,v);b.order=null;teamSay(g,b,'DOUBLE KILL 😈',1);fleeAfterKill(g,b);return{hold:true}}
   if(g.t-o.hit>12){b.order=null;teamSay(g,b,"couldn't reach anyone in time");return null}
   return{goal:v,spd:5.6}}
+ if(o.type=='come'){const pr=g.players.find(p=>p.id==o.pid);if(!pr||!pr.alive){b.order=null;return null}return dist(b,pr)>3?{goal:pr,spd:5.2}:{hold:true}}
  if(o.type=='sac'){
   if(o.done)return{hold:true};
   const v=crew.sort((x,y)=>dist(b,x)-dist(b,y))[0];if(!v){b.order=null;return null}
@@ -404,6 +412,7 @@ function botTick(g,b,dt){if(!b.alive)return;const alive=g.players.filter(p=>p.al
    if(b.role=='imp'){if(!body.rep&&Math.random()<.6){body.rep=1;const fr=alive.filter(p=>p.role!='imp');const v=rnd(fr);say(g,b,`${body.name} is dead in ${body.a}!! I think ${v?v.name:'someone'} did it`)}}
    else{for(const s of sus)b.sus[s.id]=(b.sus[s.id]||0)+(sus.length==1?55:28);
     if(!body.rep){body.rep=1;say(g,b,`I found ${body.name}'s body in ${body.a}! `+(sus.length?`I saw ${sus.map(s=>s.name).join(' and ')} around there.`:`I didn't see anyone...`))}}}}
+ if(b.role=='imp'){b.tipT=(b.tipT==null?12+Math.random()*10:b.tipT)-dt;if(b.tipT<=0){b.tipT=22+Math.random()*18;if(g.players.some(p=>p.role=='imp'&&!p.bot&&p.ws)&&!b.order){const cr=alive.filter(v=>v.role!='imp'),lone=cr.filter(v=>!cr.some(o=>o!==v&&dist(o,v)<6.5));const v=lone.sort((x,y)=>dist(b,x)-dist(b,y))[0];if(v)teamSay(g,b,rnd([`${v.name} is alone in ${area(v)} 👀`,`easy target: ${v.name} in ${area(v)}`,`${v.name} is isolated in ${area(v)}. want me to take them?`]),0);else if(cr.length>1)teamSay(g,b,rnd(['everyone is grouped up, patience','too many eyes right now','waiting for a gap...']),0)}}}
  b.chatT-=dt;if(b.chatT<=0){b.chatT=20+Math.random()*30;idleChat(g,b,alive)}
  let goal=null,spd=3.6,hold=false;b.vis=b.vis||{};b.vis[area(b)]=g.t;
  if(b.role=='imp'){b.cd-=dt;const od=impOrder(g,b,alive);if(od){goal=od.goal||null;spd=od.spd||spd;hold=!!od.hold}
