@@ -44,8 +44,8 @@ function canSee(a,b){const d=dist(a,b);if(d>16)return false;return area(a)==area
 
 function start(g){g.M=MAPS[g.map]||MAPS.classic;M=g.M;const cfg=MODES[g.mode]||MODES.classic;g.round=cfg.round;g.killcd=cfg.killcd;fillBots(g);g.state='play';g.t=0;g.bodies=[];g.chatQ=[];
  const lob=M.rooms.find(r=>r.name==M.spawn)||M.rooms[0];
- g.players.forEach((p,i)=>{const a=i/g.players.length*Math.PI*2;Object.assign(p,{x:lob.cx+Math.cos(a)*3.5,z:lob.cz+Math.sin(a)*3.5,ry:0,alive:true,role:'crew',sus:{},hs:{},seen:{},found:new Set(),path:[],knows:null,aimT:0,victim:null,follow:null,stay:0,cd:0,lastShot:-9,idle:1+Math.random()*3,chatT:8+Math.random()*15})});
- g.roundNo=(g.roundNo||0)+1;g.log=[];g.dark=0;g.orbs=[];g.orbT=12;g.oid=1;g.players.forEach(p=>{p.st={kills:0,hits:0,mis:0,blocks:0,orbs:0,boos:0};p.abT=20;p.shield=false});
+ g.players.forEach((p,i)=>{const a=i/g.players.length*Math.PI*2;Object.assign(p,{x:lob.cx+Math.cos(a)*3.5,z:lob.cz+Math.sin(a)*3.5,ry:0,alive:true,role:'crew',sus:{},hs:{},seen:{},found:new Set(),path:[],knows:null,order:null,aimT:0,victim:null,follow:null,stay:0,cd:0,lastShot:-9,idle:1+Math.random()*3,chatT:8+Math.random()*15})});
+ g.lastKnife=null;g.roundNo=(g.roundNo||0)+1;g.log=[];g.dark=0;g.orbs=[];g.orbT=12;g.oid=1;g.players.forEach(p=>{p.st={kills:0,hits:0,mis:0,blocks:0,orbs:0,boos:0};p.abT=20;p.shield=false});
  const pool=g.players.slice(),nImp=Math.max(1,Math.min(cfg.imps,Math.floor((pool.length-1)/2))),imps=[];
  for(let i=0;i<nImp;i++){const k=pool.splice(Math.random()*pool.length|0,1)[0];k.role='imp';k.cd=Math.min(15,g.killcd);imps.push(k)}g.imp=imps[0].id;
  if(cfg.sheriff&&pool.length>=2)rnd(pool).role='sheriff';
@@ -75,6 +75,7 @@ function boo(g,p,x,z){if(g.state!='play'||p.alive||g.t<(p.abT||0)||!isFinite(x)|
  for(const q of g.players)if(q.alive&&Math.hypot(q.x-x,q.z-z)<9){n++;if(!q.bot)send(q,{t:'boo'});bc(g,{t:'emote',id:q.id,e:1});if(q.bot&&Math.random()<.6)say(g,q,rnd(['did something just touch me?!','I think there is a ghost here 👻','ahh!! who is there??','spooky...']))}
  if(n&&p.st)p.st.boos++;send(p,{t:'booed',n})}
 function sys(g,text){bc(g,{t:'chat',sys:1,text})}
+function teamSay(g,b,text,delay){if(!b||typeof text!='string'||!text)return;g.chatQ.push({at:g.t+(delay==null?.7+Math.random()*1.3:delay),id:b.id,text,team:1})}
 function say(g,b,text,delay){if(!b||typeof text!='string'||!text)return;g.chatQ.push({at:g.t+(delay==null?1+Math.random()*2.5:delay),id:b.id,text})}
 
 function logEv(g,how,p,by,a){const t=Math.round(g.t);let x;
@@ -82,7 +83,7 @@ function logEv(g,how,p,by,a){const t=Math.round(g.t);let x;
  else if(how=='shot'){if(p.role=='imp'){x=`🎯 ${by.name} shot the imposter ${p.name}`;if(by.st)by.st.hits++}else x=`💥 ${by.name} shot innocent ${p.name}`}
  else{x=`☠️ ${p.name} died from the misfire`;if(p.st)p.st.mis++}
  (g.log=g.log||[]).push({t,text:x})}
-function die(g,p,how,by){if(!p.alive)return;p.alive=false;const a=area(p);g.bodies.push({id:p.id,name:p.name,x:p.x,z:p.z,a,t:g.t});try{logEv(g,how,p,by||p,a)}catch(e){}
+function die(g,p,how,by){if(!p.alive)return;p.alive=false;const a=area(p);if(how=='knife'&&by)g.lastKnife={by:by.id,t:g.t,x:p.x,z:p.z};g.bodies.push({id:p.id,name:p.name,x:p.x,z:p.z,a,t:g.t});try{logEv(g,how,p,by||p,a)}catch(e){}
  if(how=='knife'&&by)for(const w of g.players)if(w.bot&&w.alive&&w!==by&&w.role!='imp'&&canSee(w,p)&&dist(w,p)<12&&Math.random()<.7)bc(g,{t:'emote',id:w.id,e:1});
  bc(g,{t:'dead',id:p.id,by:by?by.id:0,how,x:p.x,z:p.z});
  if(how=='knife')for(const w of g.players)if(w.bot&&w.alive&&w!==by&&w.role!='imp'&&canSee(w,p)&&dist(w,p)<12){w.knows=by;w.sus[by.id]=300;say(g,w,rnd([`${by.name} JUST KILLED ${p.name} IN ${a.toUpperCase()}!!`,`I SAW IT!! ${by.name} is the imposter!`,`${by.name} stabbed ${p.name}!! get them!`]),.5+Math.random())}}
@@ -319,15 +320,80 @@ function hear(g,from,text){const low=norm(text,g);const accuse=/\b(sus|imposter|
 function nearestWp(x,z){const ar=ML.areaOf(M,x,z);let best=0,bd=1e9;for(let i=0;i<M.wps.length;i++){const w=M.wps[i];const d=Math.hypot(w.x-x,w.z-z)+(ML.areaOf(M,w.x,w.z)==ar?0:60);if(d<bd){bd=d;best=i}}return best}
 function pathTo(b,x,z){const s=nearestWp(b.x,b.z),e=nearestWp(x,z),prev=new Map([[s,-1]]),q=[s];
  while(q.length){const c=q.shift();if(c==e)break;for(const n of M.wps[c].n)if(!prev.has(n)){prev.set(n,c);q.push(n)}}
- const pts=[];let c=e;while(c!=null&&c!=-1){pts.unshift({x:M.wps[c].x,z:M.wps[c].z});c=prev.get(c)}pts.push({x,z});b.path=pts}
+ const pts=[];let c=e;while(c!=null&&c!=-1){pts.unshift({x:M.wps[c].x,z:M.wps[c].z});c=prev.get(c)}pts.push({x,z});while(pts.length>=2&&Math.hypot(b.x-pts[1].x,b.z-pts[1].z)<Math.hypot(pts[0].x-pts[1].x,pts[0].z-pts[1].z)&&clearLine(b.x,b.z,pts[1].x,pts[1].z))pts.shift();b.path=pts}
 function idleChat(g,b,alive){if(Math.random()<.15)bc(g,{t:'emote',id:b.id,e:rnd([0,2,3])});
  const a=area(b),r=rnd(alive)||b;let top=null,ts=30;for(const o of alive){const s=b.sus[o.id]||0;if(s>ts){ts=s;top=o}}
  if(top&&b.role!='imp'&&Math.random()<.6)return say(g,b,rnd([`${top.name} is acting kinda sus`,`I don't trust ${top.name}`,`keep an eye on ${top.name} 👀`,`${top.name} where were you??`]),0);
  if(b.role=='imp'&&Math.random()<.3)return say(g,b,rnd([`${r.name} is sus ngl`,`${r.name} was following me...`,`I think it's ${r.name}`]),0);
  say(g,b,rnd([`${a} is clear`,`anyone in ${a}?`,`where is everyone??`,`I'm in ${a}`,`this is sus...`,`stick together guys`,`gun ready 🔫`,`who is it 👀`,`I trust ${r.name}`,`${r.name} where are you?`,`so quiet...`,`I'm scared lol`]),0)}
 
+
+// ---------- imposter team chat: private channel + orders for bot imposters ----------
+function fleeAfterKill(g,b){const fr=rnd(M.rooms.filter(r=>r.name!=area(b)));if(fr)pathTo(b,fr.cx+(Math.random()-.5)*4,fr.cz+(Math.random()-.5)*4);b.idle=4}
+function strike(g,b,v){if(v.shield)blockKnife(g,b,v);else die(g,v,'knife',b);b.cd=(18+Math.random()*8)*((g.killcd||25)/25)*DF(g).cd;checkWin(g)}
+function teamHear(g,from,text){const raw=text.toLowerCase(),low=norm(text,g);
+ const mates=g.players.filter(p=>p.bot&&p.alive&&p.role=='imp'&&p!==from);if(!mates.length)return;
+ const names=findNames(g,low,from),addressed=mates.filter(m=>names.includes(m)),who=addressed.length?addressed:mates;
+ const victims=names.filter(p=>!who.includes(p));
+ for(const b of who){
+  const crew=g.players.filter(p=>p.alive&&p!==b&&p.role!='imp'),cdTxt=b.cd>0?`my kill is ready in ${Math.ceil(b.cd)}s`:'my kill is ready';
+  if(/sacrific|take the fall|give yourself up|\bdecoy\b|\bdistract|die for (me|us)|take one for the team|throw yourself|go out with a bang|blow yourself/.test(raw)){
+   if(!crew.length){teamSay(g,b,'nobody left to sacrifice myself for');continue}
+   b.order={type:'sac',until:g.t+35,t0:g.t};b.victim=null;b.follow=null;b.stay=0;
+   teamSay(g,b,rnd(["ok, I'll take the fall. make it count 😈","fine, I'm going in. you stay hidden","for the team! distracting them now"]));continue}
+  if(/double[ -]?kill|kill (it |him |her |them )?together|both (of us )?kill|team ?kill|tag ?team|same time|two kills|2 kills/.test(raw)){
+   if(b.cd>15){teamSay(g,b,`I can't, ${cdTxt}`);continue}
+   const tv=victims.find(v=>v.alive&&v.role!='imp');
+   b.order={type:'dbl',pid:from.id,tid:tv?tv.id:0,until:g.t+40,t0:g.t};b.victim=null;b.follow=null;b.stay=0;
+   teamSay(g,b,tv?`double kill! I'm taking ${tv.name}, you strike first and I follow right after`:rnd(["double kill, I'm in. you go first, I hit right after","ok, I'm staying close. when you strike I strike","ready. kill someone and I'll take another one"]));continue}
+  if(/\b(stop|cancel|abort|nevermind|never mind|wait|hold on|hold|stand down|chill|lay low|hide|relax|calm down|not now)\b/.test(raw)){
+   b.order=null;b.victim=null;b.stay=12;b.path=[];teamSay(g,b,rnd(['ok, laying low','waiting. say when','chilling 😎']));continue}
+  if(/\b(kill|stab|knife|murder|eliminate|take out|get rid of|finish|assassinate|end)\b/.test(raw)){
+   const tv=victims[0];
+   if(tv){
+    if(!tv.alive){teamSay(g,b,`${tv.name} is already dead`);continue}
+    if(tv.role=='imp'){teamSay(g,b,`${tv.name} is on our team lol`);continue}
+    b.order={type:'kill',tid:tv.id,until:g.t+60,t0:g.t,force:/\b(now|asap|quick|quickly|hurry|right now|fast|dont care|do not care)\b/.test(raw)};b.victim=null;b.follow=null;b.stay=0;
+    teamSay(g,b,rnd([`on it, ${tv.name} is mine`,`going for ${tv.name}${b.cd>0?' ('+cdTxt+')':''}`,`ok, hunting ${tv.name} 🔪`]))}
+   else{
+    const c=crew.sort((x,y)=>dist(b,x)-dist(b,y))[0];
+    if(!c){teamSay(g,b,'there is nobody left to kill');continue}
+    b.order={type:'kill',tid:c.id,until:g.t+60,t0:g.t,force:/\b(now|asap|quick|quickly|hurry|right now|fast)\b/.test(raw)};b.victim=null;b.follow=null;b.stay=0;
+    teamSay(g,b,rnd([`no name? ok, I'll take ${c.name}, the closest`,`going for ${c.name}`,`${c.name} it is 🔪`]))}
+   continue}
+  if(/follow me|come (here|to me|with me)|stay close|\bjoin me\b/.test(raw)){b.order=null;b.victim=null;b.follow=from;b.followT=40;b.stay=0;teamSay(g,b,rnd(['coming','omw','ok, right behind you']));continue}
+  if(/cooldown|\bcd\b|ready|can you kill|your kill/.test(raw)){teamSay(g,b,cdTxt);continue}
+  if(/where (are|r) you|your (room|location)/.test(raw)){teamSay(g,b,`I'm in ${area(b)}`);continue}
+  if(/where is everyone|who is (alive|left)|who'?s (alive|left)|who is around|who is near/.test(raw)){const l=crew.slice(0,4).map(p=>`${p.name} (${area(p)})`);teamSay(g,b,l.length?'alive crew: '+l.join(', '):'nobody left');continue}
+  if(/help|commands|what can you|what do you do/.test(raw)){teamSay(g,b,'tell me: "kill NAME" · "double kill" · "sacrifice yourself" · "follow me" · "stop"');continue}
+  teamSay(g,b,rnd(['got it 👍',"I'm listening boss",'ok 😈','say "kill NAME", "double kill" or "sacrifice"']))}}
+function impOrder(g,b,alive){const o=b.order;if(!o)return null;if(g.t>o.until||!b.alive){b.order=null;return null}
+ const crew=alive.filter(v=>v.role!='imp'),wit=v=>crew.some(x=>x!==v&&dist(x,b)<6);
+ if(o.type=='kill'){const v=crew.find(x=>x.id==o.tid);if(!v){b.order=null;teamSay(g,b,'target is gone, I am free again');return null}
+  if(dist(b,v)<1.8&&b.cd<=0&&(!wit(v)||o.force||g.t-o.t0>15)){strike(g,b,v);b.order=null;teamSay(g,b,rnd([`${v.name} is down 🔪`,'done','got them']),1.5);fleeAfterKill(g,b);return{hold:true}}
+  return{goal:v,spd:b.cd>0?3.4:5.6}}
+ if(o.type=='dbl'){const pr=g.players.find(p=>p.id==o.pid);if(!pr||!pr.alive){b.order=null;return null}
+  const lk=g.lastKnife;
+  if(!o.armed){if(lk&&lk.by==pr.id&&lk.t>=o.t0){o.armed=true;o.hit=g.t;o.lk={x:lk.x,z:lk.z}}
+   else{const tv=o.tid?crew.find(x=>x.id==o.tid):null;if(tv)return dist(b,tv)>2.5?{goal:tv,spd:5.2}:{hold:true};return dist(b,pr)>5?{goal:pr,spd:4.6}:{hold:true}}}
+  let v=o.vid?crew.find(x=>x.id==o.vid):null;
+  if(!v){const t0=o.tid?crew.find(x=>x.id==o.tid):null;v=t0||crew.filter(x=>Math.hypot(x.x-o.lk.x,x.z-o.lk.z)<18).sort((x,y)=>dist(b,x)-dist(b,y))[0]||crew.sort((x,y)=>dist(b,x)-dist(b,y))[0];if(!v){b.order=null;return null}o.vid=v.id}
+  if(dist(b,v)<1.8&&b.cd<=0){strike(g,b,v);b.order=null;teamSay(g,b,'DOUBLE KILL 😈',1);fleeAfterKill(g,b);return{hold:true}}
+  if(g.t-o.hit>12){b.order=null;teamSay(g,b,"couldn't reach anyone in time");return null}
+  return{goal:v,spd:5.6}}
+ if(o.type=='sac'){
+  if(o.done)return{hold:true};
+  const v=crew.sort((x,y)=>dist(b,x)-dist(b,y))[0];if(!v){b.order=null;return null}
+  if(dist(b,v)<2.2){o.done=true;o.until=g.t+25;b.path=[];
+   if(b.cd<=0){strike(g,b,v);teamSay(g,b,'go go go, I got one more! 🫡',1)}
+   else{say(g,b,rnd(["it was me. I'm the imposter.","I did it. come and get me","you got me, it's me!"]),.4);for(const w of crew)if(w.bot&&canSee(w,b)){w.knows=b;w.sus[b.id]=300}teamSay(g,b,'they know it is me now. good luck 🫡',1)}
+   return{hold:true}}
+  return{goal:v,spd:5.6}}
+ return null}
+
 function solidsOf(){return M._sol||(M._sol=M.walls.concat(M.props))}
 function botCollide(x,z){const r=.4;for(const w of solidsOf()){const nx=Math.max(w.x0,Math.min(x,w.x1)),nz=Math.max(w.z0,Math.min(z,w.z1)),dx=x-nx,dz=z-nz,d=Math.hypot(dx,dz);if(d<r&&d>1e-6){x=nx+dx/d*r;z=nz+dz/d*r}else if(d<=1e-6){x+=.05}}return[x,z]}
+function clearLine(x0,z0,x1,z1){const d=Math.hypot(x1-x0,z1-z0),n=Math.max(1,Math.ceil(d/.45)),sol=solidsOf();for(let i=1;i<n;i++){const x=x0+(x1-x0)*i/n,z=z0+(z1-z0)*i/n;for(const w of sol)if(x>w.x0-.4&&x<w.x1+.4&&z>w.z0-.4&&z<w.z1+.4)return false}return true}
 function freeSpot(r){const sol=solidsOf();for(let i=0;i<14;i++){const x=r.x0+1.2+Math.random()*Math.max(.1,r.x1-r.x0-2.4),z=r.z0+1.2+Math.random()*Math.max(.1,r.z1-r.z0-2.4);if(!sol.some(w=>x>w.x0-.7&&x<w.x1+.7&&z>w.z0-.7&&z<w.z1+.7))return{x,z}}return{x:r.cx,z:r.cz}}
 function pickRoam(b,g){b.vis=b.vis||{};let best=null,bv=1e9;for(let i=0;i<3;i++){const r=rnd(M.rooms),v=b.vis[r.name]==null?-1:b.vis[r.name];if(v<bv){bv=v;best=r}}const p=freeSpot(best);pathTo(b,p.x,p.z)}
 function botTick(g,b,dt){if(!b.alive)return;const alive=g.players.filter(p=>p.alive&&p!==b);
@@ -340,8 +406,8 @@ function botTick(g,b,dt){if(!b.alive)return;const alive=g.players.filter(p=>p.al
     if(!body.rep){body.rep=1;say(g,b,`I found ${body.name}'s body in ${body.a}! `+(sus.length?`I saw ${sus.map(s=>s.name).join(' and ')} around there.`:`I didn't see anyone...`))}}}}
  b.chatT-=dt;if(b.chatT<=0){b.chatT=20+Math.random()*30;idleChat(g,b,alive)}
  let goal=null,spd=3.6,hold=false;b.vis=b.vis||{};b.vis[area(b)]=g.t;
- if(b.role=='imp'){b.cd-=dt;
-  if(b.cd<=0){if(b.victim&&!b.victim.alive)b.victim=null;
+ if(b.role=='imp'){b.cd-=dt;const od=impOrder(g,b,alive);if(od){goal=od.goal||null;spd=od.spd||spd;hold=!!od.hold}
+  else if(b.cd<=0){if(b.victim&&!b.victim.alive)b.victim=null;
    const iso=v=>!alive.some(o=>o!==v&&o.role!='imp'&&dist(o,v)<6.5);
    if(!b.victim){const c=alive.filter(v=>v.role!='imp'&&dist(b,v)<30&&iso(v)).sort((x,y)=>dist(b,x)-dist(b,y))[0];if(c)b.victim=c}
    if(b.victim){const v=b.victim;if(!iso(v))b.victim=null;else if(dist(b,v)<1.8){if(!alive.some(o=>o!==v&&o.role!='imp'&&dist(o,b)<6)){if(v.shield)blockKnife(g,b,v);else die(g,v,'knife',b);b.cd=(18+Math.random()*8)*((g.killcd||25)/25)*DF(g).cd;b.victim=null;{const fr=rnd(M.rooms.filter(r=>r.name!=area(b)));pathTo(b,fr.cx+(Math.random()-.5)*4,fr.cz+(Math.random()-.5)*4);b.idle=4}checkWin(g);return}}else{goal=v;spd=4.4}}}}
@@ -351,9 +417,12 @@ function botTick(g,b,dt){if(!b.alive)return;const alive=g.players.filter(p=>p.al
  if(b.check&&area(b)==b.check&&b.path.length<=1){const c=b.check;b.check=null;if(!g.bodies.some(x=>x.a==c&&b.found.has(x.id)))say(g,b,rnd([`${c} is clear`,`nobody dead in ${c}`,`checked ${c}, all good`]))}
  if(!goal&&b.follow){b.followT-=dt;if(!b.follow.alive||b.followT<=0)b.follow=null;else if(dist(b,b.follow)>3){goal=b.follow;spd=4.6}else{hold=true;if(!b.path.length&&((b.fw=(b.fw||0)+dt)>3)){b.fw=0;b.path=[{x:b.follow.x+(Math.random()-.5)*4,z:b.follow.z+(Math.random()-.5)*4}];spd=2.6}}}
  if(!goal&&b.stay>0){b.stay-=dt;b.path=[];return}
- if(goal){b.repath-=dt;if(b.repath<=0||!b.path.length){b.repath=1;if(area(b)==area(goal)||dist(b,goal)<4)b.path=[{x:goal.x,z:goal.z}];else pathTo(b,goal.x,goal.z)}}
+ if(b.sideT>0)b.sideT-=dt;
+ if(goal){b.repath-=dt;if((b.repath<=0||!b.path.length)&&!(b.sideT>0)){b.repath=1;if(dist(b,goal)<2.5||((area(b)==area(goal)||dist(b,goal)<6)&&clearLine(b.x,b.z,goal.x,goal.z)))b.path=[{x:goal.x,z:goal.z}];else pathTo(b,goal.x,goal.z)}}
  else if(!b.path.length&&!hold){b.idle-=dt;if(b.idle<=0){pickRoam(b,g);b.idle=1+Math.random()*3}}
- if(b.path.length){const p=b.path[0],dx=p.x-b.x,dz=p.z-b.z,d=Math.hypot(dx,dz);if(d<.3)b.path.shift();else{const s=Math.min(d,spd*dt),ox=b.x,oz=b.z;b.x+=dx/d*s;b.z+=dz/d*s;b.ry=Math.atan2(dx,dz);[b.x,b.z]=botCollide(b.x,b.z);if(Math.hypot(b.x-ox,b.z-oz)<s*.25){b.stuckT=(b.stuckT||0)+dt;if(b.stuckT>1.2){b.stuckT=0;const w=M.wps[nearestWp(b.x,b.z)];b.path=[{x:w.x,z:w.z}];b.idle=.4}}else b.stuckT=0}}}
+ if(b.path.length){const p=b.path[0],dx=p.x-b.x,dz=p.z-b.z,d=Math.hypot(dx,dz);if(d<.3)b.path.shift();else{const s=Math.min(d,spd*dt),ox=b.x,oz=b.z;b.x+=dx/d*s;b.z+=dz/d*s;b.ry=Math.atan2(dx,dz);[b.x,b.z]=botCollide(b.x,b.z);if(Math.hypot(b.x-ox,b.z-oz)<s*.25){b.stuckT=(b.stuckT||0)+dt;if(b.stuckT>1.2){b.stuckT=0;const w=M.wps[nearestWp(b.x,b.z)];b.path=[{x:w.x,z:w.z}];b.idle=.4}}else b.stuckT=0}}
+ b.pw=(b.pw||0)+dt;if(b.pw>=1.5){const mv=Math.hypot(b.x-(b.px==null?b.x:b.px),b.z-(b.pz==null?b.z:b.pz));b.px=b.x;b.pz=b.z;b.pw=0;
+  if(b.path.length&&mv<1.2&&!(goal&&dist(b,goal)<3)&&!hold){for(const da of [1.57,-1.57,2.4,-2.4,3.14]){const a=b.ry+da,q={x:b.x+Math.sin(a)*3,z:b.z+Math.cos(a)*3};if(clearLine(b.x,b.z,q.x,q.z)){b.path=[q];b.sideT=1;break}}}}}
 
 setInterval(()=>{const dt=.1;for(const g of games.values()){if(g.M)M=g.M;
  if(g.state=='lobby'){if(!g.priv&&humans(g).length){const before=Math.ceil(g.countdown);g.countdown-=dt;if(Math.ceil(g.countdown)!=before)lobbyMsg(g);if(g.countdown<=0)start(g)}}
@@ -363,7 +432,7 @@ setInterval(()=>{const dt=.1;for(const g of games.values()){if(g.M)M=g.M;
   orbTick(g,dt);
   if(g.dark>0){g.dark-=dt;if(g.dark<=0){g.dark=0;bc(g,{t:'lights',on:true})}}
   else if(g.mode!='blackout'&&g.t>20&&Math.random()<.004){const ib=g.players.find(p=>p.bot&&p.alive&&p.role=='imp');if(ib)sabotage(g,ib)}
-  g.chatQ=g.chatQ.filter(m=>{if(m.at>g.t)return true;const b=g.players.find(p=>p.id==m.id);if(b&&b.alive){bc(g,{t:'chat',id:b.id,name:b.name,color:b.color,text:m.text});try{hear(g,b,m.text)}catch(e){console.error('hear',e)}}return false});
+  g.chatQ=g.chatQ.filter(m=>{if(m.at>g.t)return true;const b=g.players.find(p=>p.id==m.id);if(b&&b.alive){if(m.team){for(const p of g.players)if(p.role=='imp'&&p.ws)send(p,{t:'chat',id:b.id,name:b.name,color:b.color,text:m.text,team:1})}else{bc(g,{t:'chat',id:b.id,name:b.name,color:b.color,text:m.text});try{hear(g,b,m.text)}catch(e){console.error('hear',e)}}}return false});
   if(g.t>=(g.round||ROUND))end(g,'crew','Time ran out. The imposter failed.');
   bc(g,{t:'s',time:Math.max(0,Math.ceil((g.round||ROUND)-g.t)),p:g.players.map(p=>[p.id,Math.round(p.x*100)/100,Math.round(p.z*100)/100,Math.round(p.ry*100)/100,p.alive?1:0])})}}},100);
 
@@ -393,6 +462,8 @@ wss.on('connection',ws=>{let me=null,g=null;
   else if(m.t=='orb'&&g.state=='play'&&me.alive){const o=(g.orbs||[]).find(q=>q.id==m.id);if(o&&Math.hypot(o.x-me.x,o.z-me.z)<3)collect(g,me,o)}
   else if(m.t=='mping'&&g.state=='play'&&me.alive){const nw=Date.now();if(nw-(me.lastPing||0)<2000)return;me.lastPing=nw;bc(g,{t:'mping',id:me.id,name:me.name,color:me.color,x:me.x,z:me.z,a:area(me)})}
   else if(m.t=='emote'&&g.state=='play'&&me.alive){const e=m.e|0;if(e<0||e>3)return;const nw=Date.now();if(nw-(me.lastEmo||0)<1200)return;me.lastEmo=nw;bc(g,{t:'emote',id:me.id,e})}
+  else if(m.t=='ichat'){const text=String(m.text||'').replace(/[<>]/g,'').trim().slice(0,120);if(!text||g.state!='play'||me.role!='imp')return;const nw=Date.now();if(nw-(me.lastChat||0)<350)return;me.lastChat=nw;
+   for(const p of g.players)if(p.role=='imp'&&p.ws)send(p,{t:'chat',id:me.id,name:me.name,color:me.color,text,team:1});try{teamHear(g,me,text)}catch(e){console.error('teamHear',e)}}
   else if(m.t=='chat'){const text=String(m.text||'').replace(/[<>]/g,'').trim().slice(0,120);if(!text)return;const nw=Date.now();if(nw-(me.lastChat||0)<350)return;me.lastChat=nw;
    if(g.state=='play'&&!me.alive){for(const p of g.players)if(!p.bot&&!p.alive)send(p,{t:'chat',id:me.id,name:me.name,color:me.color,text,dead:1})}
    else{bc(g,{t:'chat',id:me.id,name:me.name,color:me.color,text});if(g.state=='play')try{hear(g,me,text)}catch(e){console.error('hear',e)}}}});
