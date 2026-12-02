@@ -49,7 +49,7 @@ function start(g){g.M=MAPS[g.map]||MAPS.classic;M=g.M;const cfg=MODES[g.mode]||M
  const pool=g.players.slice(),nImp=Math.max(1,Math.min(cfg.imps,Math.floor((pool.length-1)/2))),imps=[];
  for(let i=0;i<nImp;i++){const k=pool.splice(Math.random()*pool.length|0,1)[0];k.role='imp';k.cd=Math.min(15,g.killcd);imps.push(k)}g.imp=imps[0].id;
  if(cfg.sheriff&&pool.length>=2)rnd(pool).role='sheriff';
- for(const p of g.players)send(p,{t:'start',you:p.id,role:p.role,cd:p.role=='imp'?Math.min(15,g.killcd):0,time:g.round,map:g.map,mode:g.mode,mates:p.role=='imp'?imps.filter(q=>q!==p).map(q=>q.id):[],players:g.players.map(q=>({id:q.id,name:q.name,bot:q.bot,color:q.color,x:q.x,z:q.z,hat:q.hat||''}))});sys(g,`🏁 Round ${g.roundNo} of ${g.rounds||3}`);if(cfg.sheriff)sys(g,'⭐ One crewmate is the Sheriff. Only they have a gun.')}
+ for(const p of g.players)send(p,{t:'start',you:p.id,role:p.role,cd:p.role=='imp'?Math.min(15,g.killcd):0,time:g.round,map:g.map,mode:g.mode,mates:p.role=='imp'?imps.filter(q=>q!==p).map(q=>q.id):[],players:g.players.map(q=>({id:q.id,name:q.name,bot:q.bot,color:q.color,x:q.x,z:q.z,hat:q.hat||'',skin:q.bot?'':(q.skin||'')}))});sys(g,`🏁 Round ${g.roundNo} of ${g.rounds||3}`);if(cfg.sheriff)sys(g,'⭐ One crewmate is the Sheriff. Only they have a gun.')}
 function board(g,winner){const rows=g.players.filter(p=>p.st).map(p=>{const imp=p.role=='imp',won=(winner=='imp')==imp,s=p.st;
   const pts=Math.max(0,(won?50:0)+s.kills*25+s.hits*40+(p.alive?15:0)-s.mis*20);g.score[p.id]=(g.score[p.id]||0)+pts;
   return{id:p.id,name:p.name,color:p.color,bot:p.bot,role:p.role,alive:p.alive,won,kills:s.kills+s.hits,mis:s.mis,pts,total:g.score[p.id],title:'',_s:s}}).sort((a,b)=>b.pts-a.pts);
@@ -354,7 +354,7 @@ wss.on('connection',ws=>{let me=null,g=null;
    if(m.t=='quick')gg=[...games.values()].find(x=>!x.priv&&x.state=='lobby'&&humans(x).length<MAXP)||newGame(false);
    else if(m.t=='create')gg=newGame(true);
    else{gg=games.get(String(m.code||'').trim().toUpperCase());if(!gg)return ws.send(JSON.stringify({t:'err',msg:'No server found with that code.'}));if(humans(gg).length>=MAXP)return ws.send(JSON.stringify({t:'err',msg:'That server is full (8/8).'}))}
-   g=gg;me=mkP(name,ws,false);me.hat=HATS.includes(m.hat)?m.hat:'';send(me,{t:'you',id:me.id,maps:MAPINFO,modes:MODEINFO});
+   g=gg;me=mkP(name,ws,false);me.hat=HATS.includes(m.hat)?m.hat:'';me.skin=m.skin==='noob2'?'noob2':'';send(me,{t:'you',id:me.id,maps:MAPINFO,modes:MODEINFO});
    if(g.state=='lobby'){g.players=g.players.filter(p=>!p.bot);g.players.push(me);if(!g.host||!g.players.some(p=>p.id==g.host))g.host=me.id;fillBots(g);lobbyMsg(g)}
    else{me.alive=false;me.color='#bbbbbb';g.players.push(me);send(me,{t:'spectate',code:g.code,map:g.map,mode:g.mode})}
    return}
