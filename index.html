@@ -284,8 +284,8 @@ const CALM=['smile','grin','cool','happy','sus'];
 // ---------- avatars ----------
 const RB=(w,h,d)=>new RoundedBoxGeometry(w,h,d,2,.06);
 const RBS=(w,h,d)=>new RoundedBoxGeometry(w,h,d,2,.02);
-const G_LEG=RBS(.44,.9,.44),G_TOR=RBS(.9,.9,.45),G_ARM=RBS(.44,.9,.44),G_HEAD=new THREE.CylinderGeometry(.27,.27,.5,24),G_FACE=new THREE.PlaneGeometry(.46,.46);
-const VCM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:0,envMapIntensity:.25});
+const G_LEG=RBS(.44,.9,.44),G_TOR=RBS(.9,.9,.45),G_ARM=RBS(.44,.9,.44),G_HEAD=new THREE.LatheGeometry([[0,-.25],[.235,-.25],[.27,-.215],[.27,.215],[.235,.25],[0,.25]].map(p=>new THREE.Vector2(p[0],p[1])),28),G_FACE=new THREE.PlaneGeometry(.46,.46);
+const VCM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:0,envMapIntensity:.4}),G_STUD=new THREE.CylinderGeometry(.11,.11,.06,14);
 const G_STRIPE=RBS(.92,.1,.47),G_PACK=RBS(.6,.62,.18),G_SLEEVE=RBS(.47,.34,.47),G_HAIRCAP=RBS(.58,.12,.58),G_HAIRBACK=RBS(.58,.3,.1),G_SPIKE=RBS(.4,.22,.4),G_HAIRBASE=RBS(.58,.1,.58);
 function vcGeo(list){const gs=list.map(([geo,col,x,y,z])=>{const g=geo.index?geo.toNonIndexed():geo.clone();g.translate(x,y,z);const c=new THREE.Color(col),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++){a[i*3]=c.r;a[i*3+1]=c.g;a[i*3+2]=c.b}g.setAttribute('color',new THREE.BufferAttribute(a,3));return g});const m=mergeGeometries(gs);gs.forEach(g=>g.dispose());return m}
 function nameTag(n,col){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 34px Inter, sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='rgba(0,0,0,.7)';g.strokeText(n,128,32);g.fillStyle=col||'#fff';g.fillText(n,128,32);
@@ -304,14 +304,15 @@ function addOrb(m){const col=m.kind=='shield'?'#40e0ff':'#ffa030',g=new THREE.Gr
  g.add(new THREE.Mesh(new THREE.SphereGeometry(.75,16,12),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.25,depthWrite:false})));
  const r=new THREE.Mesh(new THREE.TorusGeometry(.9,.05,8,24).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:'#fff'}));g.add(r);g.position.set(m.x,1.1,m.z);scene.add(g);orbs.set(m.id,{g,kind:m.kind,x:m.x,z:m.z,sent:0})}
 function setShield(p,on){if(!p||!p.av)return;if(p.sh){p.av.g.remove(p.sh);p.sh=null}if(on&&p.alive){p.sh=new THREE.Mesh(new THREE.SphereGeometry(1.5,20,14),new THREE.MeshBasicMaterial({color:'#40e0ff',transparent:true,opacity:.28,depthWrite:false}));p.sh.position.y=1.5;p.av.g.add(p.sh)}p.shield=on}
-function avatar(p){const g=new THREE.Group(),SK=['#f5cd30','#f5cd30','#e0ac69','#ffdbac','#c68642','#8d5524'],PC=['#2d6a3a','#2a3f8a','#3a3a44','#6a2a2a','#2a5a6a','#5a3a7a'],skc=SK[p.id%SK.length],pants=mat(PC[(p.id*5+1)%PC.length]),parts=[];
+function avatar(p){const g=new THREE.Group(),SK=['#f5cd30','#f5cd30','#d7c59a','#cc8e69','#a3623a','#7c5035'],PC=['#287f47','#0d69ac','#111111','#c4281c','#694028','#a3a2a5'],skc=SK[p.id%SK.length],pc=PC[(p.id*5+1)%PC.length],parts=[];
  const mk=(geo,m,x,y,z,parent)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.userData.pid=p.id;(parent||g).add(o);parts.push(o);return o};
  const legs=[],arms=[];
- for(const sx of[-1,1]){const l=new THREE.Group();l.position.set(sx*.225,.9,0);g.add(l);mk(G_LEG,pants,0,-.45,0,l);legs.push(l)}
- mk(vcGeo([[G_TOR,p.color,0,1.35,0],[G_STRIPE,'#ffffff',0,1.52,0],[G_PACK,'#33343c',0,1.4,-.32]]),VCM,0,0,0);
- for(const sx of[-1,1]){const a=new THREE.Group();a.position.set(sx*.675,1.78,0);g.add(a);mk(vcGeo([[G_ARM,skc,0,-.45,0],[G_SLEEVE,p.color,0,-.18,0]]),VCM,0,0,0,a);arms.push(a)}
+ for(const sx of[-1,1]){const l=new THREE.Group();l.position.set(sx*.225,.9,0);g.add(l);mk(vcGeo([[G_LEG,pc,0,-.45,0]]),VCM,0,0,0,l);legs.push(l)}
+ mk(vcGeo([[G_TOR,p.color,0,1.35,0],[G_PACK,'#33343c',0,1.4,-.32]]),VCM,0,0,0);
+ for(const sx of[-1,1]){const a=new THREE.Group();a.position.set(sx*.675,1.78,0);g.add(a);mk(vcGeo([[G_ARM,skc,0,-.45,0],[G_STUD,skc,0,.03,0]]),VCM,0,0,0,a);arms.push(a)}
  const gun=new THREE.Mesh(new THREE.BoxGeometry(.12,.18,.5),mat('#222'));gun.position.set(0,-.85,.2);arms[0].add(gun);
  const HC=['#3a2414','#111111','#e8c050','#b03a1a','#6a4a2a','#f0f0f0','#3a6ae8','#e85a9a'],hcc=HC[p.id*7%HC.length],hs=p.id%3,hl=[[G_HEAD,skc,0,2.07,0]];
+ if(!p.hat&&hs==0)hl.push([G_STUD,skc,0,2.35,0]);
  if(hs==1)hl.push([G_HAIRCAP,hcc,0,2.36,0],[G_HAIRBACK,hcc,0,2.2,-.24]);if(hs==2)hl.push([G_SPIKE,hcc,0,2.46,0],[G_HAIRBASE,hcc,0,2.34,0]);
  mk(vcGeo(hl),VCM,0,0,0);
  const face=new THREE.Mesh(G_FACE,FACES[p.calm]);face.position.set(0,2.07,.276);g.add(face);
