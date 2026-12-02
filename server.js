@@ -98,9 +98,29 @@ function knife(g,k,v){if(g.state!='play'||!k.alive||k.role!='imp'||k.cd>0||!v||!
 // ---------- bot brain: answers questions from what each bot actually saw ----------
 const ago=(g,t)=>{const s=Math.round(g.t-t);return s<5?'just now':s+'s ago'};
 function topSus(g,b){let top=null,ts=25;for(const o of g.players){if(o===b||!o.alive)continue;const s=(b.knows===o?999:0)+(b.sus[o.id]||0);if(s>ts){ts=s;top=o}}return top}
+const QUICK=/where (is|are) (everyone|everybody|all|the others|the crew|people)|who is the imposter|^(i ?am|i ?m|im)\s+(in|at)\b|^(a |the )?(dead )?(body|corpse) (in|at)\b|what do you know|follow me|stay here|^(i ?am|i ?m|im) innocent/;
+function quickReply(g,b,from,low,lie,a){
+ if(/where (is|are) (everyone|everybody|all|the others|the crew|people)/.test(low)){
+  const l=Object.entries(b.seen).filter(([,s])=>g.t-s.t<60).map(([id,s])=>({p:g.players.find(q=>q.id==+id),s})).filter(x=>x.p&&x.p.alive&&x.p!==b&&x.p!==from);
+  if(!l.length)return rnd([`I'm in ${a}, haven't seen anyone else`,`no idea, I'm by myself in ${a}`,`only me in ${a} rn`]);
+  return `I'm in ${a}. I saw `+l.slice(0,4).map(x=>`${x.p.name} in ${x.s.a}`).join(', ')}
+ const room=findRoom(low);
+ if(room&&/^(a |the )?(dead )?(body|corpse) (in|at)\b/.test(low)){
+  if(lie)return rnd(['wait what?? who?','omg who did it?!',"where?? I didn't see anything",'no way... who was near there?']);
+  const known=g.bodies.find(x=>b.found.has(x.id)&&x.a==room.name);
+  if(known)return `yeah I saw it, ${known.name} is dead in ${room.name}`;
+  pathTo(b,room.cx,room.cz);b.check=room.name;b.idle=6;b.follow=null;b.stay=0;
+  return rnd([`omg on my way to ${room.name}!`,`checking ${room.name} now`,`${room.name}?! coming`])}
+ if(room&&/^(i ?am|i ?m|im)\s+(in|at)\b/.test(low)){
+  if(a==room.name)return rnd([`I'm in ${a} too, I see you`,`same, I'm in ${a} as well`,`yep I'm here in ${a} with you`]);
+  const l=seenIn(g,b,room);
+  if(!lie&&Math.random()<.45){pathTo(b,room.cx,room.cz);b.idle=5;b.follow=null;b.stay=0;return rnd([`ok coming to ${room.name}`,`on my way to ${room.name}`])}
+  return `ok, you're in ${room.name}. I'm in ${a}`+(l.length?`, saw ${l.slice(0,2).map(x=>x.p.name).join(' and ')} there earlier`:'')}
+ return null}
 function answer(g,b,from,low,others){
  const lie=b.role=='imp',a=area(b),fake=()=>rnd(g.players.filter(p=>p.alive&&p!==b&&p.role!='imp'));
  const tgt=others[0];
+ {const qr=quickReply(g,b,from,low,lie,a);if(qr)return qr}
  const ex=extra(g,b,from,low,others);if(ex)return ex;
  const sm=smart(g,b,from,low,others);if(sm)return sm;
  if(/^(hi|hey|hello|yo|sup|hii+|howdy|hola)\b/.test(low))return rnd([`hey ${from.name}!`,'yo','hi 👋',`sup ${from.name}`]);
@@ -121,7 +141,7 @@ function answer(g,b,from,low,others){
  if(/\btime\b|how long|minute|clock/.test(low)){const s=Math.max(0,Math.ceil((g.round||ROUND)-g.t));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')} left`}
  if(/how many|alive|players|people left|us left/.test(low)){const n=g.players.filter(p=>p.alive).length;return `${n} of us alive`}
  if(/\b(follow|come|help me|protect|stick with)\b/.test(low)){b.follow=from;b.followT=25;b.path=[];return rnd(['coming!','on my way','ok I\'ll stick with you','got your back'])}
- if(/\b(stay|wait|stop|stand)\b/.test(low)){b.follow=null;b.stay=10;b.path=[];return rnd(['ok waiting','staying here','👍'])}
+ if(/\b(stay|wait|stop|stand)\b/.test(low)){b.follow=null;b.stay=5;b.path=[];return rnd(['ok waiting','staying here','👍'])}
  if(tgt&&/shoot|kill|get|attack/.test(low)){if(lie)return `ok I'll watch ${tgt.name}`;b.sus[tgt.id]=(b.sus[tgt.id]||0)+30;return (b.sus[tgt.id]||0)>69?`on it 🔫`:`I'm not sure about ${tgt.name} yet...`}
  if(/what.*(doing|up)|wyd/.test(low))return b.victim||b.knows?'hunting 👀':b.follow?`following ${b.follow.name}`:`walking around ${a}`;
  if(/lol|lmao|haha|😂/.test(low))return rnd(['lol','😂','LMAO']);
@@ -294,7 +314,7 @@ function hear(g,from,text){const low=norm(text,g);const accuse=/\b(sus|imposter|
   if(!rest.length&&/where/.test(low)){say(g,r,rnd([`I'm in ${area(r)}`,`${area(r)}`,`in ${area(r)} rn`]));return}
   say(g,r,answer(g,r,from,low,rest.length?rest:named.filter(p=>p!==r)));return}
  if(/\?|anyone|everyone|where|who|how|what|help|follow|you|^(hi|hey|hello|yo|sup|howdy|hola)\b|joke|funny|good game|well played|thanks|sorry|bye|lol|lmao|haha|meet|check|bored|hungry|scared|win|should|trust|alive|dead|died|imposter|sus/.test(low)||named.length||(low.length>3&&Math.random()<.6)){const near=live.slice().sort((x,y)=>dist(x,from)-dist(y,from));
-  const n=/everyone|guys|all/.test(low)?Math.min(3,near.length):1;for(let i=0;i<n;i++)say(g,near[i],answer(g,near[i],from,low,named),1+i*1.2+Math.random())}}
+  const n=/everyone|guys|all/.test(low)?Math.min(3,near.length):QUICK.test(low)?Math.min(2,near.length):1;for(let i=0;i<n;i++)say(g,near[i],answer(g,near[i],from,low,named),1+i*1.2+Math.random())}}
 
 function nearestWp(x,z){const ar=ML.areaOf(M,x,z);let best=0,bd=1e9;for(let i=0;i<M.wps.length;i++){const w=M.wps[i];const d=Math.hypot(w.x-x,w.z-z)+(ML.areaOf(M,w.x,w.z)==ar?0:60);if(d<bd){bd=d;best=i}}return best}
 function pathTo(b,x,z){const s=nearestWp(b.x,b.z),e=nearestWp(x,z),prev=new Map([[s,-1]]),q=[s];
@@ -306,6 +326,10 @@ function idleChat(g,b,alive){if(Math.random()<.15)bc(g,{t:'emote',id:b.id,e:rnd(
  if(b.role=='imp'&&Math.random()<.3)return say(g,b,rnd([`${r.name} is sus ngl`,`${r.name} was following me...`,`I think it's ${r.name}`]),0);
  say(g,b,rnd([`${a} is clear`,`anyone in ${a}?`,`where is everyone??`,`I'm in ${a}`,`this is sus...`,`stick together guys`,`gun ready 🔫`,`who is it 👀`,`I trust ${r.name}`,`${r.name} where are you?`,`so quiet...`,`I'm scared lol`]),0)}
 
+function solidsOf(){return M._sol||(M._sol=M.walls.concat(M.props))}
+function botCollide(x,z){const r=.4;for(const w of solidsOf()){const nx=Math.max(w.x0,Math.min(x,w.x1)),nz=Math.max(w.z0,Math.min(z,w.z1)),dx=x-nx,dz=z-nz,d=Math.hypot(dx,dz);if(d<r&&d>1e-6){x=nx+dx/d*r;z=nz+dz/d*r}else if(d<=1e-6){x+=.05}}return[x,z]}
+function freeSpot(r){const sol=solidsOf();for(let i=0;i<14;i++){const x=r.x0+1.2+Math.random()*Math.max(.1,r.x1-r.x0-2.4),z=r.z0+1.2+Math.random()*Math.max(.1,r.z1-r.z0-2.4);if(!sol.some(w=>x>w.x0-.7&&x<w.x1+.7&&z>w.z0-.7&&z<w.z1+.7))return{x,z}}return{x:r.cx,z:r.cz}}
+function pickRoam(b,g){b.vis=b.vis||{};let best=null,bv=1e9;for(let i=0;i<3;i++){const r=rnd(M.rooms),v=b.vis[r.name]==null?-1:b.vis[r.name];if(v<bv){bv=v;best=r}}const p=freeSpot(best);pathTo(b,p.x,p.z)}
 function botTick(g,b,dt){if(!b.alive)return;const alive=g.players.filter(p=>p.alive&&p!==b);
  for(const o of alive)if(canSee(b,o))b.seen[o.id]={a:area(o),t:g.t};
  for(const body of g.bodies){if(b.found.has(body.id))continue;
@@ -315,7 +339,7 @@ function botTick(g,b,dt){if(!b.alive)return;const alive=g.players.filter(p=>p.al
    else{for(const s of sus)b.sus[s.id]=(b.sus[s.id]||0)+(sus.length==1?55:28);
     if(!body.rep){body.rep=1;say(g,b,`I found ${body.name}'s body in ${body.a}! `+(sus.length?`I saw ${sus.map(s=>s.name).join(' and ')} around there.`:`I didn't see anyone...`))}}}}
  b.chatT-=dt;if(b.chatT<=0){b.chatT=20+Math.random()*30;idleChat(g,b,alive)}
- let goal=null,spd=3.6;
+ let goal=null,spd=3.6,hold=false;b.vis=b.vis||{};b.vis[area(b)]=g.t;
  if(b.role=='imp'){b.cd-=dt;
   if(b.cd<=0){if(b.victim&&!b.victim.alive)b.victim=null;
    const iso=v=>!alive.some(o=>o!==v&&o.role!='imp'&&dist(o,v)<6.5);
@@ -325,11 +349,11 @@ function botTick(g,b,dt){if(!b.alive)return;const alive=g.players.filter(p=>p.al
   if(!tgt){let bs=(g.mode=='sheriff'?89:69)+DF(g).sus;for(const o of alive){const s=b.sus[o.id]||0;if(s>bs){bs=s;tgt=o}}}
   if(tgt&&canShoot(g,b)){if(canSee(b,tgt)&&dist(b,tgt)<18){b.aimT+=dt;b.path=[];b.ry=Math.atan2(tgt.x-b.x,tgt.z-b.z);if(b.aimT>(b.knows?1.2:2.6)*DF(g).aim){b.aimT=0;shoot(g,b,tgt)}return}b.aimT=0;goal=tgt;spd=4.2}}
  if(b.check&&area(b)==b.check&&b.path.length<=1){const c=b.check;b.check=null;if(!g.bodies.some(x=>x.a==c&&b.found.has(x.id)))say(g,b,rnd([`${c} is clear`,`nobody dead in ${c}`,`checked ${c}, all good`]))}
- if(!goal&&b.follow){b.followT-=dt;if(!b.follow.alive||b.followT<=0)b.follow=null;else if(dist(b,b.follow)>3){goal=b.follow;spd=4.6}else{b.path=[];return}}
+ if(!goal&&b.follow){b.followT-=dt;if(!b.follow.alive||b.followT<=0)b.follow=null;else if(dist(b,b.follow)>3){goal=b.follow;spd=4.6}else{hold=true;if(!b.path.length&&((b.fw=(b.fw||0)+dt)>3)){b.fw=0;b.path=[{x:b.follow.x+(Math.random()-.5)*4,z:b.follow.z+(Math.random()-.5)*4}];spd=2.6}}}
  if(!goal&&b.stay>0){b.stay-=dt;b.path=[];return}
  if(goal){b.repath-=dt;if(b.repath<=0||!b.path.length){b.repath=1;if(area(b)==area(goal)||dist(b,goal)<4)b.path=[{x:goal.x,z:goal.z}];else pathTo(b,goal.x,goal.z)}}
- else if(!b.path.length){b.idle-=dt;if(b.idle<=0){const r=rnd(M.rooms);pathTo(b,r.cx+(Math.random()-.5)*6,r.cz+(Math.random()-.5)*6);b.idle=2+Math.random()*6}}
- if(b.path.length){const p=b.path[0],dx=p.x-b.x,dz=p.z-b.z,d=Math.hypot(dx,dz);if(d<.3)b.path.shift();else{const s=Math.min(d,spd*dt);b.x+=dx/d*s;b.z+=dz/d*s;b.ry=Math.atan2(dx,dz)}}}
+ else if(!b.path.length&&!hold){b.idle-=dt;if(b.idle<=0){pickRoam(b,g);b.idle=1+Math.random()*3}}
+ if(b.path.length){const p=b.path[0],dx=p.x-b.x,dz=p.z-b.z,d=Math.hypot(dx,dz);if(d<.3)b.path.shift();else{const s=Math.min(d,spd*dt),ox=b.x,oz=b.z;b.x+=dx/d*s;b.z+=dz/d*s;b.ry=Math.atan2(dx,dz);[b.x,b.z]=botCollide(b.x,b.z);if(Math.hypot(b.x-ox,b.z-oz)<s*.25){b.stuckT=(b.stuckT||0)+dt;if(b.stuckT>1.2){b.stuckT=0;const w=M.wps[nearestWp(b.x,b.z)];b.path=[{x:w.x,z:w.z}];b.idle=.4}}else b.stuckT=0}}}
 
 setInterval(()=>{const dt=.1;for(const g of games.values()){if(g.M)M=g.M;
  if(g.state=='lobby'){if(!g.priv&&humans(g).length){const before=Math.ceil(g.countdown);g.countdown-=dt;if(Math.ceil(g.countdown)!=before)lobbyMsg(g);if(g.countdown<=0)start(g)}}
@@ -354,7 +378,7 @@ wss.on('connection',ws=>{let me=null,g=null;
    if(m.t=='quick')gg=[...games.values()].find(x=>!x.priv&&x.state=='lobby'&&humans(x).length<MAXP)||newGame(false);
    else if(m.t=='create')gg=newGame(true);
    else{gg=games.get(String(m.code||'').trim().toUpperCase());if(!gg)return ws.send(JSON.stringify({t:'err',msg:'No server found with that code.'}));if(humans(gg).length>=MAXP)return ws.send(JSON.stringify({t:'err',msg:'That server is full (8/8).'}))}
-   g=gg;me=mkP(name,ws,false);me.hat=HATS.includes(m.hat)?m.hat:'';me.skin=m.skin==='noob2'?'noob2':'';send(me,{t:'you',id:me.id,maps:MAPINFO,modes:MODEINFO});
+   g=gg;me=mkP(name,ws,false);me.hat=HATS.includes(m.hat)?m.hat:'';me.skin=(m.skin==='noob2'||m.skin==='spider')?m.skin:'';send(me,{t:'you',id:me.id,maps:MAPINFO,modes:MODEINFO});
    if(g.state=='lobby'){g.players=g.players.filter(p=>!p.bot);g.players.push(me);if(!g.host||!g.players.some(p=>p.id==g.host))g.host=me.id;fillBots(g);lobbyMsg(g)}
    else{me.alive=false;me.color='#bbbbbb';g.players.push(me);send(me,{t:'spectate',code:g.code,map:g.map,mode:g.mode})}
    return}
