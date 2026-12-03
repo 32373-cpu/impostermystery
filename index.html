@@ -78,12 +78,15 @@ select{background:#1c2230;color:#fff;border:2px solid #2a3140;border-radius:8px;
 #eB small{color:#99a;display:block;font-size:12px}
 #eF h2{margin:10px 0 4px;color:#ffd166;font-size:30px}#eF div{font-size:17px;padding:1px 0}#mrounds{margin:6px 0;color:#cbd;font-size:14px}
 .pot *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important}
+#net{position:fixed;left:8px;top:8px;z-index:30;font:600 11px Inter,sans-serif;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,.5);color:#fff;pointer-events:none;display:none}
+#kcam{position:fixed;left:50%;top:54px;transform:translateX(-50%);z-index:9999;background:rgba(10,12,20,.9);border:2px solid #ff3b3b;border-radius:12px;padding:8px 12px;display:none;white-space:nowrap}#kct{font:700 13px Inter,sans-serif;color:#fff;margin-right:8px}
+#rulesBox{margin-top:10px;text-align:left;font-size:13px}#rulesBox summary{cursor:pointer;font-weight:700}#rulesBox label{display:flex;gap:8px;align-items:center;margin:6px 0}#rList{max-height:140px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;font-size:12px;margin-top:6px}#rList label{margin:1px 0}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
 <script src="map.js"></script>
 </head><body>
 <div id="menu" class="scr on"><div class="panel">
- <h1 class="logo">SUS<b>PECT</b></h1><p class="tag">8 players · 5 maps · 6 game modes</p>
+ <h1 class="logo">SUS<b>PECT</b></h1><p class="tag">8 players · 5 maps · 42 game modes</p>
  <input id="name" maxlength="16" placeholder="Your name">
  <button class="btn red" id="bQuick">Quick Play</button>
  <button class="btn blue" id="bCreate">Create Private Server</button>
@@ -91,7 +94,7 @@ select{background:#1c2230;color:#fff;border:2px solid #2a3140;border-radius:8px;
  <label class="toggle" style="margin-top:12px"><input type="checkbox" id="sfxOn" checked> Sound effects</label>
  <label class="toggle" style="margin-top:12px">Hat&nbsp;<select id="hat"><option value="">None</option><option value="cap">🧢 Cap</option><option value="crown">👑 Crown</option><option value="tophat">🎩 Top hat</option><option value="party">🥳 Party hat</option><option value="halo">😇 Halo</option></select></label>
  <label class="toggle" style="margin-top:12px">Character&nbsp;<select id="skin"><option value="">Classic noob</option><option value="noob2">Noob 2 (muscle)</option><option value="spider">Spider-Noob</option></select></label>
- <label class="toggle" style="margin-top:12px">Graphics&nbsp;<select id="gfx"><option value="auto">Auto</option><option value="high">High (best looking)</option><option value="low">Low (faster)</option><option value="potato">🥔 Potato (max FPS, worst graphics)</option><option value="beast">🔥 Beast (best graphics, needs a strong device)</option></select></label>
+ <label class="toggle" style="margin-top:12px">Graphics&nbsp;<select id="gfx"><option value="auto">Auto</option><option value="high">High (best looking)</option><option value="low">Low (faster)</option><option value="potato">🥔 Potato (max FPS, worst graphics)</option><option value="beast">🔥 Beast (best graphics, needs a strong device)</option></select></label><div id="gfxnote" style="font-size:12px;opacity:.8;margin-top:6px"></div>
  <p class="err" id="err"></p>
  <p class="help" style="font-size:11px;opacity:.7">Character model: <a href="https://sketchfab.com/3d-models/roblox-noob-d5cd875b17d345b78a34d24296af0ceb" target="_blank" rel="noopener" style="color:inherit">"Roblox-Noob"</a> by <a href="https://sketchfab.com/Robloxs" target="_blank" rel="noopener" style="color:inherit">Roblox</a>, licensed <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a>.<br>Noob 2: "NOOB ROBLOX" by <a href="https://sketchfab.com/mortaleiros" target="_blank" rel="noopener" style="color:inherit">mortaleiros</a> (<a href="https://sketchfab.com/3d-models/noob-roblox-4665575dd21342c38d6cfe7196d8b20b" target="_blank" rel="noopener" style="color:inherit">source</a>), licensed <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a>.<br>Spider-Noob: "The Amazing Spiderman roblox" by <a href="https://sketchfab.com/matias029" target="_blank" rel="noopener" style="color:inherit">MatiasH290</a> (<a href="https://sketchfab.com/3d-models/the-amazing-spiderman-roblox-648868fdf7084ba0bfa70a164a56ae7e" target="_blank" rel="noopener" style="color:inherit">source</a>), licensed <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a>.</p>
  <p class="help">Find the imposter and shoot them. <b>Shoot an innocent and you both die.</b><br>If you're the imposter, eliminate everyone with <kbd>Q</kbd> without getting caught.<br>Bots fill empty slots, report what they saw and hunt suspects too. Talk to them, they understand typos and slang.<br><kbd>WASD</kbd> move · mouse or <kbd>←↑↓→</kbd> look · click or <kbd>Space</kbd> shoot · <kbd>Enter</kbd> chat · <kbd>M</kbd> map. Touchscreen works too (it switches automatically).</p>
@@ -99,26 +102,27 @@ select{background:#1c2230;color:#fff;border:2px solid #2a3140;border-radius:8px;
 <div id="lobby" class="scr"><div class="panel">
  <div class="code" id="lcode" title="Click to copy"><small>SERVER CODE (CLICK TO COPY)</small><span></span></div>
  <div class="plist" id="plist"></div>
- <div class="opts" id="opts" style="display:none"><label>Map<select id="selMap"></select></label><label>Mode<select id="selMode"></select></label><label>Rounds<select id="selRounds"><option>1</option><option>3</option><option>5</option><option>7</option><option>10</option></select></label><label>Bots<select id="selDiff"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label></div>
+ <details id="rulesBox" style="display:none"><summary>⚙️ Custom rules (host)</summary><label>Speed <input type="range" id="rSpeed" min="0.6" max="1.6" step="0.1" value="1"> <b id="rSpeedV">x1</b></label><label>Kill cooldown <input type="range" id="rKcd" min="0" max="60" step="5" value="0"> <b id="rKcdV">mode default</b></label><label>Imposters <select id="rImps"><option value="0">Mode default</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label><div><b>Modes 🎲 Mystery can pick</b> <button type="button" id="rAll">All</button> <button type="button" id="rNone">None</button></div><div id="rList"></div></details>
+<div class="opts" id="opts" style="display:none"><label>Map<select id="selMap"></select></label><label>Mode<select id="selMode"></select></label><label>Rounds<select id="selRounds"><option>1</option><option>3</option><option>5</option><option>7</option><option>10</option></select></label><label>Bots<select id="selDiff"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label></div>
  <div id="mrounds"></div>
- <div id="mdesc"></div>
+ <div id="mdesc"></div><div id="rsum" style="font-size:13px;opacity:.85;margin-top:6px"></div>
  <label class="toggle" id="botsRow"><input type="checkbox" id="botsOn" checked> Fill with bots (solo always gets 7 bots)</label>
  <button class="btn red" id="bStart">Start Game</button>
  <p class="help" id="lhelp"></p>
  <button class="btn" id="bLeave" style="font-size:22px;padding:10px">Leave</button>
 </div></div>
 <div id="hud">
- <div id="top"><span class="pill" id="role"></span><span class="pill" id="mode"></span><span class="pill" id="timer"></span><span class="pill" id="alive"></span></div>
+ <div id="top"><span class="pill" id="role"></span><span class="pill" id="mode"></span><span class="pill" id="timer"></span><span class="pill" id="alive"></span><span class="pill" id="ammo" style="display:none"></span></div>
  <div id="cross"></div><div id="aim"></div>
  <div id="chat"><div id="log"></div><div id="qc"></div><div style="display:flex;gap:6px"><button id="chTog" style="display:none;flex:none;font:700 12px Inter,sans-serif;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(10,12,18,.7);color:#fff;cursor:pointer" title="Tab: switch between everyone and imposter team chat">📢 ALL</button><input id="chatin" maxlength="120" placeholder="Press Enter to chat (try talking to the bots!)" style="flex:1;min-width:0"></div></div>
  <div id="acts"></div>
- <div id="banner"></div>
+ <div id="banner"></div><div id="net"></div><div id="kcam"><span id="kct"></span> <button type="button" id="kcR">⟲ Replay</button> <button type="button" id="kcx">✖ Close</button></div>
  <div id="click">CLICK FOR MOUSE LOOK<br><small style="font-family:Inter;font-size:15px;letter-spacing:.5px;font-weight:600">or use the keyboard: WASD move · arrow keys look · SPACE shoot · ENTER chat</small></div>
  <canvas id="mini"></canvas><div id="maphint">M = map · Space = shoot · Z X V B = emotes · E = ability · P = ping · 1-8 = quick chat</div>
  <button id="leave">⟵ Leave game</button>
  <div id="touch"><div id="joy"><div id="knob"></div></div><button class="tb" id="tShoot">🔫</button><button class="tb" id="tKill">🔪</button><button class="tb" id="tChat">💬</button><button class="tb" id="tAbil">⚡</button><button class="tb" id="tEmo">😂</button><button class="tb" id="tMap">🗺️</button><button class="tb" id="tUp">⬆</button><button class="tb" id="tDown">⬇</button></div>
 </div>
-<div id="end" class="scr"><div><div id="eR" style="color:#889;font-weight:700"></div><h1 id="eT"></h1><p id="eW"></p><p id="eI"></p><table id="eB"></table><div id="eL"></div><div id="eF"></div><p style="color:#889">Back to lobby in a few seconds...</p></div></div>
+<div id="end" class="scr"><div><div id="eR" style="color:#889;font-weight:700"></div><h1 id="eT"></h1><p id="eW"></p><p id="eI"></p><table id="eB"></table><div id="eL"></div><button type="button" id="kcBtn" style="display:none;margin-top:8px">🎬 Watch the last kill-cam (3D)</button><div id="eF"></div><p style="color:#889">Back to lobby in a few seconds...</p></div></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -134,7 +138,13 @@ const ML=window.MAPLIB,$=id=>document.getElementById(id);let M=ML.build('classic
 
 // ---------- renderer ----------
 const TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0;
-const GFX=localStorage.getItem('sus_gfx')||'auto',PHONE=TOUCH&&!matchMedia('(any-pointer:fine)').matches;
+let TEAMM=false,myTeam='';
+function autoGfx(){try{const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4,ua=navigator.userAgent||'',cros=/CrOS/.test(ua),mob=/Android|iPhone|iPad|Mobile/i.test(ua);let sw=false;
+ try{const c=document.createElement('canvas'),gl=c.getContext('webgl'),e=gl&&gl.getExtension('WEBGL_debug_renderer_info'),r=e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):'';sw=/swiftshader|llvmpipe|software|basic render/i.test(r)||!gl;const l=gl&&gl.getExtension('WEBGL_lose_context');if(l)l.loseContext()}catch(e){}
+ const t0=performance.now();let x=0;for(let i=0;i<3e6;i++)x+=Math.sqrt(i)*1.0001;const ms=performance.now()-t0;
+ let sc=0;sc+=cores>=8?2:cores>=6?1.5:cores>=4?1:0;sc+=mem>=8?2:mem>=4?1:0;sc+=ms<18?2:ms<35?1:0;if(cros)sc-=1;if(mob)sc-=1;if(sw)sc-=5;
+ return sc>=4?'high':sc>=2?'low':'potato'}catch(e){return 'low'}}
+const GFX=(()=>{let g=localStorage.getItem('sus_gfx');if(!g){g=autoGfx();try{localStorage.setItem('sus_gfx',g);localStorage.setItem('sus_gfx_auto','1')}catch(e){}}return g})(),PHONE=TOUCH&&!matchMedia('(any-pointer:fine)').matches;
 const POT=GFX=='potato',BEAST=GFX=='beast',HQ=BEAST||GFX=='high'||(GFX=='auto'&&!PHONE&&(navigator.hardwareConcurrency||4)>=6); // High = soft shadows, 4x anti-aliasing, room lights, glow
 class PotMat extends THREE.MeshLambertMaterial{constructor(p){const q={};for(const k in p)if(!/^(roughness|metalness|envMapIntensity|bumpMap|bumpScale)$/.test(k))q[k]=p[k];super(q)}}const SMAT=POT?PotMat:THREE.MeshStandardMaterial; // Potato: cheap Lambert shading instead of PBR
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.setPixelRatio(POT?.4:BEAST?Math.min(devicePixelRatio,2):HQ?Math.min(devicePixelRatio,1.25):PHONE?.85:1);if(POT)document.body.classList.add('pot');
@@ -331,7 +341,7 @@ function avatar3(p){const g=new THREE.Group(),parts=[],legs=[],arms=[];
  for(const [k,x] of[['armN',-.6],['armP',.6]]){const a=new THREE.Group();a.position.set(x,1.75,0);g.add(a);mk(SPIDER[k],a);arms.push(a)}
  const gun=new THREE.Mesh(new THREE.BoxGeometry(.12,.18,.5),mat('#222'));gun.position.set(-.08,-.95,.3);arms[0].add(gun);
  const face=new THREE.Mesh(G_FACE,FACES[p.calm]);face.visible=false;g.add(face);
- const tag=nameTag(p.name,p.mate?'#ff6b6b':'#fff');tag.position.y=p.hat?3.1:2.65;g.add(tag);if(p.hat)addHat(p.hat,g);
+ const tag=nameTag(p.name,p.mate?(TEAMM?'#6bff8a':'#ff6b6b'):'#fff');tag.position.y=p.hat?3.1:2.65;g.add(tag);if(p.hat)addHat(p.hat,g);
  g.scale.setScalar(.8);scene.add(g);return{g,legs,arms,face,parts,tag}}
 const _rb=new THREE.Box3(),_ri=new THREE.Vector3(),_rr=new THREE.Ray(),_rm=new THREE.Matrix4();
 function fastRay(o){o.raycast=function(rc,hits){const g=this.geometry;if(!g.boundingBox)g.computeBoundingBox();_rm.copy(this.matrixWorld).invert();_rr.copy(rc.ray).applyMatrix4(_rm);if(_rr.intersectBox(g.boundingBox,_ri)){_ri.applyMatrix4(this.matrixWorld);const d=rc.ray.origin.distanceTo(_ri);if(d>=rc.near&&d<=rc.far)hits.push({distance:d,point:_ri.clone(),object:this})}}}
@@ -344,7 +354,7 @@ function avatar2(p){const g=new THREE.Group(),parts=[],legs=[],arms=[];
  for(const [k,x] of[['armN',-.39],['armP',.39]]){const a=new THREE.Group();a.position.set(x,1.8,0);g.add(a);mk(n2geo(k,'#efb935'),NOOB2.vcm,a);arms.push(a)}
  const gun=new THREE.Mesh(new THREE.BoxGeometry(.12,.18,.5),mat('#222'));gun.position.set(-.4,-.8,.25);arms[0].add(gun);
  const face=new THREE.Mesh(G_FACE,FACES[p.calm]);face.visible=false;g.add(face);
- const tag=nameTag(p.name,p.mate?'#ff6b6b':'#fff');tag.position.y=p.hat?3.1:2.65;g.add(tag);if(p.hat)addHat(p.hat,g);
+ const tag=nameTag(p.name,p.mate?(TEAMM?'#6bff8a':'#ff6b6b'):'#fff');tag.position.y=p.hat?3.1:2.65;g.add(tag);if(p.hat)addHat(p.hat,g);
  g.scale.setScalar(.8);scene.add(g);return{g,legs,arms,face,parts,tag}}
 function nameTag(n,col){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='bold 34px Inter, sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='rgba(0,0,0,.7)';g.strokeText(n,128,32);g.fillStyle=col||'#fff';g.fillText(n,128,32);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true}));s.scale.set(2,.5,1);return s}
@@ -362,7 +372,10 @@ function addOrb(m){const col=m.kind=='shield'?'#40e0ff':'#ffa030',g=new THREE.Gr
  g.add(new THREE.Mesh(new THREE.SphereGeometry(.75,16,12),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.25,depthWrite:false})));
  const r=new THREE.Mesh(new THREE.TorusGeometry(.9,.05,8,24).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:'#fff'}));g.add(r);g.position.set(m.x,1.1,m.z);scene.add(g);orbs.set(m.id,{g,kind:m.kind,x:m.x,z:m.z,sent:0})}
 function setShield(p,on){if(!p||!p.av)return;if(p.sh){p.av.g.remove(p.sh);p.sh=null}if(on&&p.alive){p.sh=new THREE.Mesh(new THREE.SphereGeometry(1.5,20,14),new THREE.MeshBasicMaterial({color:'#40e0ff',transparent:true,opacity:.28,depthWrite:false}));p.sh.position.y=1.5;p.av.g.add(p.sh)}p.shield=on}
-function avatar(p){if(p.skin=='noob2')return avatar2(p);if(p.skin=='spider')return avatar3(p);const g=new THREE.Group(),SK=['#f5cd30','#f5cd30','#d7c59a','#cc8e69','#a3623a','#7c5035'],PC=['#a4bd47','#287f47','#0d69ac','#111111','#c4281c','#694028'],skc=SK[p.id%SK.length],pc=PC[(p.id*5+1)%PC.length],parts=[];
+function avatar(p){const a=p.prop?propAvatar(p):avatarBase(p);if(MASKM.has(MODE)&&a.tag)a.tag.visible=false;const k=({tiny:.55,giant:1.45})[MODE];if(k&&a.g&&!a.g._k){a.g.scale.multiplyScalar(k);a.g._k=1}return a}
+function propAvatar(p){const g=new THREE.Group(),T={barrel:['#8a5a2b',new THREE.CylinderGeometry(.8,.8,1.3,14),.65],crate:['#b88a4a',new THREE.BoxGeometry(1.5,1.5,1.5),.75],plant:['#2f8f3a',new THREE.ConeGeometry(.75,1.9,10),.95],tank:['#5f7f94',new THREE.CylinderGeometry(.9,.9,2.4,14),1.2]}[p.prop]||null;if(!T)return avatarBase(Object.assign({},p,{prop:''}));
+ const o=new THREE.Mesh(T[1],new SMAT({color:T[0]}));o.position.y=T[2];fastRay(o);o.castShadow=true;o.userData.pid=p.id;g.add(o);scene.add(g);const d=()=>new THREE.Object3D();return{g,legs:[d(),d()],arms:[d(),d()],face:{material:null},parts:[o],tag:{visible:false}}}
+function avatarBase(p){if(p.skin=='noob2')return avatar2(p);if(p.skin=='spider')return avatar3(p);const g=new THREE.Group(),SK=['#f5cd30','#f5cd30','#d7c59a','#cc8e69','#a3623a','#7c5035'],PC=['#a4bd47','#287f47','#0d69ac','#111111','#c4281c','#694028'],skc=SK[p.id%SK.length],pc=PC[(p.id*5+1)%PC.length],parts=[];
  const mk=(geo,m,x,y,z,parent)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.userData.pid=p.id;(parent||g).add(o);parts.push(o);return o};
  const legs=[],arms=[];
  for(const sx of[-1,1]){const l=new THREE.Group();l.position.set(sx*.225,.9,0);g.add(l);mk(vcGeo([[sx<0?NOOB.legL:NOOB.legR,pc,0,0,0]]),VCM,0,0,0,l);legs.push(l)}
@@ -373,11 +386,13 @@ function avatar(p){if(p.skin=='noob2')return avatar2(p);if(p.skin=='spider')retu
  if(hs==1)hl.push([G_HAIRCAP,hcc,0,2.36,0],[G_HAIRBACK,hcc,0,2.2,-.24]);if(hs==2)hl.push([G_SPIKE,hcc,0,2.46,0],[G_HAIRBASE,hcc,0,2.34,0]);
  mk(vcGeo(hl),VCM,0,0,0);
  const face=new THREE.Mesh(G_FACE,FACES[p.calm]);face.position.set(0,2.03,.276);g.add(face);
- const tag=nameTag(p.name,p.mate?'#ff6b6b':'#fff');tag.position.y=p.hat?3.1:2.65;g.add(tag);if(p.hat)addHat(p.hat,g);
+ const tag=nameTag(p.name,p.mate?(TEAMM?'#6bff8a':'#ff6b6b'):'#fff');tag.position.y=p.hat?3.1:2.65;g.add(tag);if(p.hat)addHat(p.hat,g);
  g.scale.setScalar(.8);scene.add(g);return{g,legs,arms,face,parts,tag}}
 
 // ---------- state ----------
-let teamMode=false,teamOK=false;const CHAT_PH='Press Enter to chat (try talking to the bots!)';function setTeam(v){teamMode=!!v&&teamOK;const b=$('chTog');b.style.display=teamOK?'block':'none';b.textContent=teamMode?'🔪 TEAM':'📢 ALL';b.style.background=teamMode?'rgba(150,15,40,.85)':'rgba(10,12,18,.7)';$('chatin').placeholder=teamMode?'Private imposter chat. Try: kill NAME · double kill · sacrifice yourself':CHAT_PH}
+const MASKM=new Set(['masked','doppel']),slip=[0,0],SHM=new Set(['sheriff','deputies']),spdFor=(md,r)=>({hideseek:r=='imp'?1.35:1,predator:r=='imp'?1.5:1,turbo:1.4,molasses:.7,wanted:r=='imp'?1.2:1})[md]||1;
+let SPDM=1,freezeT=0,ammo=0,useAmmo=false,teamMode=false,teamOK=false;const CHAT_PH='Press Enter to chat (try talking to the bots!)';function ammoHud(){const e=$('ammo');const on=useAmmo;e.style.display=on?'inline-block':'none';e.textContent='🔫 '+(ammo>0?(ammo<=3?'●'.repeat(ammo):ammo):'EMPTY')}
+function setTeam(v){teamMode=!!v&&teamOK;const b=$('chTog');b.style.display=teamOK?'block':'none';b.textContent=teamMode?'🔪 TEAM':'📢 ALL';b.style.background=teamMode?'rgba(150,15,40,.85)':'rgba(10,12,18,.7)';$('chatin').placeholder=teamMode?'Private imposter chat. Try: kill NAME · double kill · sacrifice yourself':CHAT_PH}
 let MODE='classic',MAPI=[],MODEI={};let ws=null,myId=null,role=null,state='menu',me=null,cd=0,shotCd=0,timeLeft=0,lobby=null,locked=false,chatting=false;
 const P=new Map(),bodies=[],tracers=[];const K={};let yaw=0,pitch=-.15,walkPh=0,sendT=0;
 $('name').value=localStorage.getItem('sus_name')||'';$('hat').value=localStorage.getItem('sus_hat')||'';$('hat').onchange=()=>localStorage.setItem('sus_hat',$('hat').value);$('skin').value=localStorage.getItem('sus_skin')||'';$('skin').onchange=()=>localStorage.setItem('sus_skin',$('skin').value);$('sfxOn').checked=localStorage.getItem('sus_sfx')!='0';$('sfxOn').onchange=()=>localStorage.setItem('sus_sfx',$('sfxOn').checked?'1':'0');
@@ -393,8 +408,16 @@ $('bQuick').onclick=()=>connect({t:'quick'});
 $('bCreate').onclick=()=>connect({t:'create'});
 $('bJoin').onclick=()=>{const c=$('code').value.trim();if(c.length<5){$('err').textContent='Enter a 5-letter code.';return}connect({t:'join',code:c})};
 $('bStart').onclick=()=>send({t:'start'});
-$('selMap').onchange=$('selMode').onchange=$('selRounds').onchange=$('selDiff').onchange=()=>send({t:'opts',map:$('selMap').value,mode:$('selMode').value,rounds:+$('selRounds').value,diff:$('selDiff').value});
-$('gfx').value=GFX;$('gfx').onchange=e=>{localStorage.setItem('sus_gfx',e.target.value);localStorage.setItem('sus_name',$('name').value);location.reload()};
+function rulesObj(){const all=[...$('rList').querySelectorAll('input')],on=all.filter(c=>c.checked).map(c=>c.value);return{speed:+$('rSpeed').value,killcd:+$('rKcd').value,imps:+$('rImps').value,allowed:(on.length&&on.length<all.length)?on:null}}
+function sendOpts(){send({t:'opts',map:$('selMap').value,mode:$('selMode').value,rounds:+$('selRounds').value,diff:$('selDiff').value,rules:rulesObj()})}
+function syncRules(r){r=r||{speed:1,killcd:0,imps:0,allowed:null};const a=document.activeElement;if(a!==$('rSpeed'))$('rSpeed').value=r.speed;if(a!==$('rKcd'))$('rKcd').value=r.killcd;$('rImps').value=r.imps;$('rSpeedV').textContent='x'+r.speed;$('rKcdV').textContent=r.killcd?r.killcd+'s':'mode default';
+ const set=r.allowed?new Set(r.allowed):null;for(const c of $('rList').querySelectorAll('input'))c.checked=!set||set.has(c.value);
+ const b=[];if(r.speed!=1)b.push('speed x'+r.speed);if(r.killcd)b.push('kill cooldown '+r.killcd+'s');if(r.imps)b.push(r.imps+' imposter'+(r.imps>1?'s':''));if(r.allowed)b.push('🎲 Mystery picks from '+r.allowed.length+' modes');$('rsum').textContent=b.length?'⚙️ Custom rules: '+b.join(' · '):''}
+$('selMap').onchange=$('selMode').onchange=$('selRounds').onchange=$('selDiff').onchange=sendOpts;
+$('rSpeed').oninput=()=>{$('rSpeedV').textContent='x'+$('rSpeed').value};$('rKcd').oninput=()=>{$('rKcdV').textContent=+$('rKcd').value?$('rKcd').value+'s':'mode default'};
+$('rSpeed').onchange=$('rKcd').onchange=$('rImps').onchange=sendOpts;$('rList').onchange=sendOpts;
+$('rAll').onclick=()=>{$('rList').querySelectorAll('input').forEach(c=>c.checked=true);sendOpts()};$('rNone').onclick=()=>{$('rList').querySelectorAll('input').forEach(c=>c.checked=false);sendOpts()};
+$('gfx').value=GFX;if(localStorage.getItem('sus_gfx_auto')=='1')$('gfxnote').textContent='⚙️ Auto-picked '+({high:'High',low:'Low',potato:'Potato'}[GFX]||GFX)+' for your device. Change it above any time.';$('gfx').onchange=e=>{localStorage.setItem('sus_gfx',e.target.value);localStorage.removeItem('sus_gfx_auto');localStorage.setItem('sus_name',$('name').value);location.reload()};
 $('botsOn').onchange=e=>send({t:'bots',on:e.target.checked});
 $('bLeave').onclick=()=>location.reload();
 $('leave').onclick=()=>{if(confirm('Leave this game?'))location.reload()};
@@ -422,24 +445,53 @@ function beep(f,d,type,v,to){if(!$('sfxOn').checked)return;try{AC=AC||new(window
 function sfx(m){const t=m.t;if(t=='shot')beep(300,.18,'sawtooth',.1,60);else if(t=='dead')beep(220,.5,'triangle',.14,50);else if(t=='got')[660,880,1100].forEach((f,i)=>setTimeout(()=>beep(f,.15,'sine',.1),i*70));else if(t=='lights')beep(90,.6,'square',.08,40);else if(t=='boo'||t=='booed')beep(500,.7,'sine',.1,180);else if(t=='mping')beep(880,.12,'triangle',.1);else if(t=='shield')beep(m.on?740:200,.2,'triangle',.1);else if(t=='scan')beep(1200,.4,'sine',.08,600);else if(t=='end')[523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.3,'triangle',.12),i*140))}
 function confetti(){const c=document.createElement('canvas');c.width=innerWidth;c.height=innerHeight;c.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:99';document.body.appendChild(c);const x=c.getContext('2d'),cols=['#ff4d6d','#ffd166','#4cc9f0','#80ed99','#c77dff'],ps=Array.from({length:140},()=>({x:Math.random()*c.width,y:-Math.random()*c.height*.5,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:4+Math.random()*5,c:cols[Math.random()*5|0],a:Math.random()*6}));let t=0;
  (function f(){t++;x.clearRect(0,0,c.width,c.height);for(const p of ps){p.x+=p.vx;p.y+=p.vy;p.a+=.15;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);x.restore()}if(t<260)requestAnimationFrame(f);else c.remove()})()}
-function onMsg(m){try{sfx(m)}catch(e){}
+const KC3D={on:false,t:0,kc:null,av:new Map(),hid:[],body:null,fromEnd:false};
+function closeKC(){try{kcStop()}catch(e){KC3D.on=false}const k=$('kcam');if(k)k.style.display='none'}
+function kcStop(){if(!KC3D.on&&!KC3D.av.size)return;KC3D.on=false;for(const [id,a] of KC3D.av){scene.remove(a.g)}KC3D.av.clear();for(const p of KC3D.hid)if(p.av)p.av.g.visible=true;KC3D.hid=[];if(KC3D.body){KC3D.body.g.visible=true;KC3D.body=null}$('kcam').style.display='none';if(KC3D.fromEnd&&state=='end')showScr('end');KC3D.fromEnd=false}
+function kcStart(kc){if(!kc||!kc.frames||kc.frames.length<2||!me)return;kcStop();KC3D.kc=kc;KC3D.t=0;
+ const ids=new Set();kc.frames.forEach(f=>f.p.forEach(e=>ids.add(e[0])));
+ for(const id of ids){const p=P.get(id);if(!p)continue;const a=avatar(Object.assign({},p,{calm:p.calm||'calm',mate:false}));a.g.visible=true;a.ph=0;a.g.position.set(-999,0,-999);KC3D.av.set(id,a)}
+ KC3D.hid=[];for(const p of P.values())if(p.av&&p.av.g.visible){p.av.g.visible=false;KC3D.hid.push(p)}
+ KC3D.body=null;for(const b of bodies)if(b.g.visible&&Math.hypot(b.x-kc.vx/10,b.z-kc.vz/10)<1.5){b.g.visible=false;KC3D.body=b;break}
+ $('kct').textContent='🎬 KILL-CAM: '+kc.byName+' '+(kc.how=='knife'?'knifed':'shot')+' '+kc.vicName+' in '+kc.room;$('kcam').style.display='block';
+ KC3D.fromEnd=state=='end';if(KC3D.fromEnd)showScr('none');KC3D.on=true}
+function playKC(kc){kcStart(kc)}
+function kcFrame(dt){const k=KC3D.kc,fr=k.frames,n=fr.length,T=(n-1)*.2;KC3D.t+=dt;const t=KC3D.t;if(t>T+3.4){kcStop();return}
+ const tm=Math.min(t,T),i=Math.min(n-2,Math.floor(tm/.2)),a=(tm-i*.2)/.2;
+ const pos=id=>{const A=fr[i].p.find(e=>e[0]==id),B=fr[i+1].p.find(e=>e[0]==id);if(A&&B)return[(A[1]+(B[1]-A[1])*a)/10,(A[2]+(B[2]-A[2])*a)/10];const C=A||B;return C?[C[1]/10,C[2]/10]:null};
+ const kp=pos(k.by),vp=pos(k.vic),lunge=Math.min(1,Math.max(0,(t-T)/.6)),fall=Math.min(1,Math.max(0,(t-T-.6)/.4));
+ for(const [id,av] of KC3D.av){const p=pos(id);if(!p)continue;let x=p[0],z=p[1];
+  if(id==k.by&&vp&&k.how=='knife'){const dx=vp[0]-x,dz=vp[1]-z,d=Math.hypot(dx,dz)||1,go=Math.max(0,d-.9)*lunge;x+=dx/d*go;z+=dz/d*go}
+  const g=av.g,ox=g.position.x<-900?x:g.position.x,oz=g.position.x<-900?z:g.position.z;g.position.set(x,0,z);const mv=Math.hypot(x-ox,z-oz)/Math.max(dt,.001);
+  let tr=null;if(id==k.by&&vp)tr=Math.atan2(vp[0]-x,vp[1]-z);else if(id==k.vic&&kp&&mv<.5)tr=Math.atan2(kp[0]-x,kp[1]-z);else if(mv>.3)tr=Math.atan2(x-ox,z-oz);
+  if(tr!=null){let dr=tr-g.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));g.rotation.y+=dr*Math.min(1,dt*12)}
+  av.ph+=mv*dt*2;const sw=mv>.5?Math.sin(av.ph)*.7:0;av.legs[0].rotation.x=sw;av.legs[1].rotation.x=-sw;av.arms[1].rotation.x=-sw;av.arms[0].rotation.x=id==k.by?-1.4:sw;
+  if(id==k.vic&&fall>0){g.rotation.x=-Math.PI/2*fall;g.position.y=.25*fall}else{g.rotation.x=0}}
+ const F=kp&&vp?[(kp[0]+vp[0])/2,(kp[1]+vp[1])/2]:(vp||kp)||[M.WX/2,M.WZ/2],pr=Math.min(1,t/(T+1)),th=(kp&&vp?Math.atan2(vp[0]-kp[0],vp[1]-kp[1]):0)+Math.PI*.8+pr*.6,r=11-5*pr,hg=7-3.2*pr;
+ camera.position.set(F[0]+Math.sin(th)*r,hg,F[1]+Math.cos(th)*r);camera.lookAt(F[0],1.1,F[1])}
+$('kcx').onclick=closeKC;$('kcBtn').onclick=()=>kcStart(window.lastKC);$('kcR').onclick=()=>{if(KC3D.kc)kcStart(KC3D.kc)};
+let fpsC=0,fpsT0=0,fpsS=60,pingMs=null,lowSec=0,lowWarned=false;
+function netUpdate(){const el=$('net');if(!(ws&&ws.readyState==1)){el.style.display='none';return}el.style.display='block';const p=pingMs==null?null:Math.round(pingMs),pc=p==null?'#aaa':p<80?'#5dff7a':p<160?'#ffd23a':'#ff5a50',fc=fpsS>=50?'#5dff7a':fpsS>=30?'#ffd23a':'#ff5a50';el.innerHTML='📶 <span style="color:'+pc+'">'+(p==null?'…':p+' ms')+'</span> · <span style="color:'+fc+'">'+fpsS+' FPS</span>'+(p!=null&&p>150?' · 🌐 network lag':fpsS<30?' · 🖥️ device lag':'')}
+function fpsTick(now){fpsC++;if(!fpsT0)fpsT0=now;if(now-fpsT0>=1000){fpsS=Math.round(fpsC*1000/(now-fpsT0));fpsC=0;fpsT0=now;netUpdate();if(state=='play'&&fpsS<28){if(++lowSec>=10&&!lowWarned&&GFX!='potato'){lowWarned=true;addChat({sys:1,text:'⚠️ Low FPS. Open the menu Graphics list and pick 🥔 Potato for more speed.'})}}else lowSec=0}}
+setInterval(()=>{if(ws&&ws.readyState==1)ws.send(JSON.stringify({t:'ping',ts:performance.now()}))},2000);
+function onMsg(m){if(m.t=='pong'){const r=performance.now()-m.ts;pingMs=pingMs==null?r:pingMs*.6+r*.4;return}if(m.t=='killcam'){setTimeout(()=>playKC(m.kc),1200);setTimeout(closeKC,13000);return}try{sfx(m)}catch(e){}
  if(m.t=='err'){$('err').textContent=m.msg;ws.close();state='menu';return}
- if(m.t=='you'){myId=m.id;MAPI=m.maps;MODEI=Object.fromEntries(m.modes.map(x=>[x.id,x]));$('selMap').innerHTML=m.maps.map(x=>`<option value="${x.id}">${x.title}</option>`).join('');$('selMode').innerHTML=m.modes.map(x=>`<option value="${x.id}">${x.title}</option>`).join('');return}
+ if(m.t=='you'){myId=m.id;MAPI=m.maps;MODEI=Object.fromEntries(m.modes.map(x=>[x.id,x]));$('selMap').innerHTML=m.maps.map(x=>`<option value="${x.id}">${x.title}</option>`).join('');$('selMode').innerHTML=m.modes.map(x=>`<option value="${x.id}">${x.title}</option>`).join('');$('rList').innerHTML=m.modes.filter(x=>x.id!='mystery').map(x=>`<label><input type="checkbox" value="${x.id}" checked> ${x.title}</label>`).join('');return}
  if(m.t=='lobby'){lobby=m;state='lobby';if(m.map&&m.map!=curMap)buildWorld(m.map);LOOK='classic';applyLook();showScr('lobby');$('hud').style.display='none';if(document.pointerLockElement)document.exitPointerLock();clearWorld();
   $('lcode').querySelector('span').textContent=m.code;$('lcode').querySelector('small').textContent=(m.priv?'PRIVATE':'PUBLIC')+' SERVER CODE (CLICK TO COPY)';
   $('plist').innerHTML=m.players.map(p=>`<div class=pl><span class=dot style="background:${p.color}"></span>${esc(p.name)}${p.id==m.host?' 👑':''}${m.rn?` <small style="color:#889">${p.score||0} pts</small>`:''}${p.bot?'<span class=bot>BOT</span>':''}</div>`).join('');
-  const isHost=m.host==myId;$('bStart').style.display=m.priv&&isHost?'block':'none';$('botsRow').style.display=m.priv&&isHost?'flex':'none';$('opts').style.display=m.priv&&isHost?'flex':'none';$('botsOn').checked=m.botsOn;
+  const isHost=m.host==myId;$('bStart').style.display=m.priv&&isHost?'block':'none';$('botsRow').style.display=m.priv&&isHost?'flex':'none';$('opts').style.display=m.priv&&isHost?'flex':'none';$('rulesBox').style.display=m.priv&&isHost?'block':'none';syncRules(m.rules);$('botsOn').checked=m.botsOn;
   $('selMap').value=m.map;$('selMode').value=m.mode;$('selRounds').value=m.rounds;$('selDiff').value=m.diff;$('mrounds').innerHTML=`🏁 ${m.rn?'Round '+(m.rn+1)+' of '+m.rounds:m.rounds+' round'+(m.rounds>1?'s':'')+' per game'} · Bots: ${m.diff}`;{const mi=MODEI[m.mode],mt=(MAPI.find(x=>x.id==m.map)||{}).title;$('mdesc').innerHTML=mi?`<b>${esc(mt||'')}</b> · <b>${esc(mi.title)}</b><br>${esc(mi.desc)}`:''}
   $('lhelp').textContent=m.priv?(isHost?'Share the code with friends. You are the host (👑): pick a map and mode, then start. Max 8 players.':'Waiting for the host (👑) to start the game.'):(m.countdown!=null?`Game starts in ${m.countdown}s... friends can join with the code.`:'');return}
- if(m.t=='spectate'){if(m.map&&m.map!=curMap)buildWorld(m.map);MODE=m.mode||'classic';LOOK=MODE;applyLook();state='spec';showScr('none');$('hud').style.display='block';role='dead';alive(false);addChat({sys:1,text:'A round is in progress. You are spectating until the next round.'});return}
- if(m.t=='start'){if(m.map&&m.map!=curMap)buildWorld(m.map);MODE=m.mode||'classic';LOOK=MODE;applyLook();clearWorld();myId=m.you;role=m.role;cd=m.cd;timeLeft=m.time;state='play';showScr('none');$('hud').style.display='block';$('log').innerHTML='';abCd=20;dark=false;scanT=0;
+ if(m.t=='spectate'){if(m.map&&m.map!=curMap)buildWorld(m.map);MODE=m.mode||'classic';SPDM=spdFor(MODE,m.role)*(m.spd||1);LOOK=MODE;applyLook();if(MODE=='fog'&&scene.fog){scene.fog.near=2;scene.fog.far=20}state='spec';showScr('none');$('hud').style.display='block';role='dead';alive(false);addChat({sys:1,text:'A round is in progress. You are spectating until the next round.'});return}
+ if(m.t=='start'){if(m.map&&m.map!=curMap)buildWorld(m.map);MODE=m.mode||'classic';myTeam=m.team||'';TEAMM=!!(MODEI[MODE]&&MODEI[MODE].team);closeKC();SPDM=spdFor(MODE,m.role)*(m.spd||1);LOOK=MODE;applyLook();if(MODE=='fog'&&scene.fog){scene.fog.near=2;scene.fog.far=20}clearWorld();myId=m.you;role=m.role;cd=m.cd;timeLeft=m.time;state='play';showScr('none');$('hud').style.display='block';$('log').innerHTML='';abCd=20;dark=false;scanT=0;
   for(const q of m.players){const p=Object.assign({},q,{mate:(m.mates||[]).includes(q.id),tx:q.x,tz:q.z,ry:0,try:0,alive:true,calm:CALM[q.id%CALM.length],emoT:0,lx:q.x,lz:q.z,ph:0});p.av=avatar(p);p.av.g.position.set(q.x,0,q.z);P.set(q.id,p)}
   me=P.get(myId);const lob=M.rooms.find(r=>r.name==M.spawn)||M.rooms[0];yaw=Math.atan2(lob.cx-me.x,lob.cz-me.z)+Math.PI;pitch=-.15;
-  $('role').className='pill '+role;$('role').textContent=role=='imp'?'🔪 IMPOSTER':role=='sheriff'?'⭐ SHERIFF':MODE=='sheriff'?'🧑 CREWMATE (no gun)':'🔫 CREWMATE';$('mode').textContent=(MODEI[MODE]||{}).title||'';
-  const mateNames=(m.mates||[]).map(id=>(m.players.find(q=>q.id==id)||{}).name).filter(Boolean);teamOK=role=='imp'&&mateNames.length>0;setTeam(false);if(teamOK)addChat({sys:1,text:'🔪 Private team chat: press Tab (or click ALL) to switch. Tell your bot partner: kill NAME · double kill · sacrifice yourself · follow me · stop'});
-  banner(role=='imp'?`<span style="color:#ff3b3b">YOU ARE THE IMPOSTER</span><small>${mateNames.length?'Your partner: '+esc(mateNames.join(', '))+' · ':''}Eliminate everyone with Q. Don't get shot.</small>`
-   :role=='sheriff'?'<span style="color:#ffcc33">YOU ARE THE SHERIFF</span><small>Only you have a gun. A wrong shot kills you.</small>'
-   :`<span style="color:#5aa0ff">CREWMATE</span><small>${MODE=='sheriff'?'Protect the Sheriff and help find the imposter.':MODE=='blackout'?'Lights out! Stay close to the lamps.':'Find the imposter and shoot them. Wrong shot = you both die.'}</small>`,4500);return}
+  $('role').className='pill '+role;$('role').textContent=TEAMM?(myTeam=='A'?'🔴 RED TEAM':'🔵 BLUE TEAM'):role=='imp'?(MODE=='hideseek'||MODE=='proph'?'🔦 SEEKER':'🔪 IMPOSTER'):role=='sheriff'?(MODE=='deputies'?'⭐ DEPUTY':'⭐ SHERIFF'):SHM.has(MODE)?'🧑 CREWMATE (no gun)':MODE=='proph'?'🪑 PROP':MODE=='hideseek'?'🙈 HIDER':MODE=='infection'?'🧑 SURVIVOR (no gun)':'🔫 CREWMATE';$('mode').textContent=(MODEI[MODE]||{}).title||'';
+  const mateNames=(m.mates||[]).map(id=>(m.players.find(q=>q.id==id)||{}).name).filter(Boolean);freezeT=m.freeze||0;ammo=m.ammo||0;useAmmo=ammo>0;slip[0]=slip[1]=0;ammoHud();if(freezeT>0)addChat({sys:1,text:'🥶 You are the Seeker. You are frozen for '+freezeT+' seconds while the hiders run!'});teamOK=role=='imp'&&mateNames.length>0;setTeam(false);{const mi=MODEI[MODE];if(mi&&MODE!='classic')addChat({sys:1,text:'🎮 '+mi.title+': '+mi.desc})}if(teamOK)addChat({sys:1,text:'🔪 Private team chat: press Tab (or click ALL) to switch. Tell your bot partner: kill NAME · double kill · sacrifice yourself · follow me · stop'});
+  banner(TEAMM?`<span style="color:${myTeam=='A'?'#ff5a50':'#5aa0ff'}">${myTeam=='A'?'RED':'BLUE'} TEAM</span><small>Shoot the other team! Green names are teammates. Shooting one kills YOU. Weapons unlock in 6 seconds.</small>`:role=='imp'?`<span style="color:#ff3b3b">YOU ARE THE IMPOSTER</span><small>${mateNames.length?'Your partner: '+esc(mateNames.join(', '))+' · ':''}Eliminate everyone with Q. Don't get shot.</small>`
+   :role=='sheriff'?'<span style="color:#ffcc33">YOU ARE '+(MODE=='deputies'?'A DEPUTY':'THE SHERIFF')+'</span><small>Only you have a gun. A wrong shot kills you.</small>'
+   :`<span style="color:#5aa0ff">CREWMATE</span><small>${MODE=='hideseek'?'Hide! The Seeker is frozen for 10 seconds, then hunts you.':MODE=='infection'?'No guns! Survive until time runs out. Do not get caught.':MODE=='wildwest'?'You have ONE bullet. Do not waste it.':MODE=='shapeshifter'?'Imposters can disguise as crewmates. Watch for doubles!':MODE=='proph'?'You look like a prop. Stand still near real props and blend in!':MASKM.has(MODE)?'Name tags are hidden. Use colours and hats to tell people apart.':MODE=='fog'?'Thick fog. Stay close to people you trust.':MODE=='drunk'?'Your controls are reversed!':MODE=='icerink'?'The floor is icy. You slide when you walk.':MODE=='mime'?'Chat is disabled. Use emotes and the map.':MODE=='trigger'?'Everyone has a gun and the bots are trigger happy.':MODE=='traitor'?'Halfway through, a crewmate secretly turns traitor.':MODE=='wanted'?'The imposter is revealed on the map every 15 seconds.':MODE=='vip'?'Protect the VIP. If they die, you lose.':MODE=='detective'?'One crewmate is the Detective. Keep them alive.':MODE=='paparazzi'?'Everyone is revealed on the map every 20 seconds.':MODE=='juggernaut'?'The imposter has a regenerating shield. Hit them twice.':MODE=='outbreak'?'Knifed crew become imposters, but you have a gun. Be careful who you shoot.':MODE=='doublebarrel'?'You have exactly TWO bullets.':MODE=='chaos'?'Random events hit every 30 seconds. Expect anything.':SHM.has(MODE)?'Protect the '+(MODE=='deputies'?'Deputies':'Sheriff')+' and help find the imposter.':MODE=='blackout'?'Lights out! Stay close to the lamps.':'Find the imposter and shoot them. Wrong shot = you both die.'}</small>`,4500);return}
  if(m.t=='orb'){addOrb(m);return}
  if(m.t=='orbgone'){const o=orbs.get(m.id);if(o){scene.remove(o.g);orbs.delete(m.id)}return}
  if(m.t=='shield'){setShield(P.get(m.id),!!m.on);if(m.id==myId)banner(m.on?'<span style="color:#40e0ff">SHIELD UP 🛡️</span><small>It blocks the next attack.</small>':'<span style="color:#40e0ff">SHIELD BROKE</span>',1800);return}
@@ -451,7 +503,11 @@ function onMsg(m){try{sfx(m)}catch(e){}
  if(m.t=='abilcd'){abCd=m.v;return}
  if(m.t=='lights'){dark=!m.on;LOOK=m.on?MODE:'blackout';applyLook();if(!m.on)banner('<span style="color:#ffd166">LIGHTS OUT!</span><small>Someone sabotaged the lights...</small>',2500);return}
  if(m.t=='scan'){scanIds=m.ids;scanT=5;banner('<span style="color:#4ff">RADAR PING 📡</span><small>'+(m.ids.length?m.ids.length+' nearby, shown on the map':'Nobody nearby')+'</small>',2200);return}
- if(m.t=='s'){timeLeft=m.time;for(const [id,x,z,ry,al] of m.p){const p=P.get(id);if(!p)continue;if(id==myId&&state=='play')continue;p.tx=x;p.tz=z;p.try=ry}return}
+ if(m.t=='ammo'){ammo=m.n;ammoHud();return}
+ if(m.t=='disg'){const p=P.get(m.id);if(!p||!p.av)return;if(m.as){const v=P.get(m.as);if(!v)return;p._real=p._real||{name:p.name,color:p.color,hat:p.hat,skin:p.skin};p.name=v.name;p.color=v.color;p.hat=v.hat;p.skin=v.skin}else if(p._real){Object.assign(p,p._real);p._real=null}
+  const pos=p.av.g.position.clone(),ry=p.av.g.rotation.y;scene.remove(p.av.g);p.sh=null;p.av=avatar(p);p.av.g.position.copy(pos);p.av.g.rotation.y=ry;return}
+ if(m.t=='infected'){role='imp';cd=m.cd||15;$('role').className='pill imp';$('role').textContent=m.tr?'🐍 TRAITOR':'🧟 INFECTED IMPOSTER';teamOK=true;setTeam(false);banner(m.tr?'<span style="color:#b06bff">YOU ARE THE TRAITOR 🐍</span><small>You are an imposter now. Q to kill. Stay hidden.</small>':'<span style="color:#7dff5a">YOU WERE INFECTED 🧟</span><small>You are an imposter now. Q to kill. Don\'t get shot.</small>',4000);return}
+ if(m.t=='s'){timeLeft=m.time;for(const [id,x,z,ry,al] of m.p){const p=P.get(id);if(!p)continue;if(id==myId&&state=='play')continue;const g0=p.av&&p.av.g,nw=performance.now();if(g0&&Math.hypot(x-g0.position.x,z-g0.position.z)<8){p.x0=g0.position.x;p.z0=g0.position.z}else{p.x0=x;p.z0=z}const raw=p.t1?nw-p.t1:100;p.iv=Math.max(70,Math.min(220,p.iv?p.iv*.6+raw*.4:raw));p.t1=nw;p.tA=nw;p.tx=x;p.tz=z;p.try=ry}return}
  if(m.t=='cd'){cd=m.v;return}
  if(m.t=='chat'){addChat(m);const p=P.get(m.id);if(p&&p.av&&p.alive&&/!|kill|sus|imposter|saw/i.test(m.text)){p.emo='angry';p.emoT=3}return}
  if(m.t=='shot'){const a=P.get(m.from),b=P.get(m.to);if(a&&b){if(m.from!=myId)tracer(new THREE.Vector3(a.av.g.position.x,1.3,a.av.g.position.z),new THREE.Vector3(b.av.g.position.x,1.3,b.av.g.position.z));
@@ -461,8 +517,8 @@ function onMsg(m){try{sfx(m)}catch(e){}
   for(const q of P.values())if(q.alive&&q.av&&Math.hypot(q.av.g.position.x-m.x,q.av.g.position.z-m.z)<12){q.emo='scared';q.emoT=4}
   oof();if(m.id==myId){alive(false);banner(m.how=='misfire'?'<span style="color:#ff3b3b">WRONG PERSON</span><small>They were innocent. You both died.</small>':m.how=='knife'?'<span style="color:#ff3b3b">YOU WERE KILLED</span><small>Now you\'re a ghost. Watch and chat with other ghosts.</small>':'<span style="color:#ff3b3b">YOU WERE SHOT</span><small>You\'re a ghost now.</small>',4000)}return}
  if(m.t=='left'){const p=P.get(m.id);if(p){if(p.av)scene.remove(p.av.g);P.delete(m.id)}return}
- if(m.t=='end'){state='end';LOOK=MODE;dark=false;applyLook();if(document.pointerLockElement)document.exitPointerLock();const won=(m.winner=='imp')==(role=='imp');
-  $('eT').innerHTML=m.winner=='imp'?'<span style="color:#ff3b3b">IMPOSTER WINS</span>':'<span style="color:#5aa0ff">CREW WINS</span>';$('eW').textContent=m.why+(role=='dead'?'':won?'  You won!':'  You lost.');$('eI').innerHTML=`The imposter${m.impName.includes('&')?'s were':' was'} <b>${esc(m.impName)}</b>`;const rl={imp:'🔪 Imposter',sheriff:'⭐ Sheriff',crew:'Crew'};$('eB').innerHTML='<tr><th>Player</th><th>Role</th><th>Kills</th><th>Round</th><th>Total</th></tr>'+(m.board||[]).map(r=>`<tr class="${r.id==myId?'me':''}"><td><span style="color:${r.color}">●</span> ${esc(r.name)}${r.won?' 🏆':''}${r.title?'<small>'+esc(r.title)+'</small>':''}</td><td>${rl[r.role]||''}${r.alive?'':' 💀'}</td><td>${r.kills}</td><td>+${r.pts}</td><td>${r.total==null?'–':r.total}</td></tr>`).join('');
+ if(m.t=='end'){closeKC();state='end';LOOK=MODE;dark=false;applyLook();if(document.pointerLockElement)document.exitPointerLock();const TMd=!!(MODEI[m.mode]&&MODEI[m.mode].team),won=TMd?m.winner==myTeam:(m.winner=='imp')==(role=='imp');window.lastKC=m.kc||null;$('kcBtn').style.display=m.kc?'inline-block':'none';
+  $('eT').innerHTML=TMd?(m.winner=='A'?'<span style="color:#ff5a50">RED TEAM WINS</span>':m.winner=='B'?'<span style="color:#5aa0ff">BLUE TEAM WINS</span>':'<span>DRAW</span>'):m.winner=='imp'?'<span style="color:#ff3b3b">IMPOSTER WINS</span>':'<span style="color:#5aa0ff">CREW WINS</span>';$('eW').textContent=m.why+(role=='dead'?'':m.winner=='T'?'':won?'  You won!':'  You lost.');$('eI').innerHTML=TMd?'':`The imposter${m.impName.includes('&')?'s were':' was'} <b>${esc(m.impName)}</b>`;const rl={imp:'🔪 Imposter',sheriff:'⭐ Sheriff',crew:'Crew'};$('eB').innerHTML='<tr><th>Player</th><th>Role</th><th>Kills</th><th>Round</th><th>Total</th></tr>'+(m.board||[]).map(r=>`<tr class="${r.id==myId?'me':''}"><td><span style="color:${r.color}">●</span> ${esc(r.name)}${r.won?' 🏆':''}${r.title?'<small>'+esc(r.title)+'</small>':''}</td><td>${r.team?(r.team=='A'?'🔴 Red':'🔵 Blue'):(rl[r.role]||'')}${r.alive?'':' 💀'}</td><td>${r.kills}</td><td>+${r.pts}</td><td>${r.total==null?'–':r.total}</td></tr>`).join('');
   $('eL').innerHTML=(m.log||[]).length?'<b style="color:#889">HOW IT WENT</b>'+m.log.map(l=>`<div>${Math.floor(l.t/60)}:${String(l.t%60).padStart(2,'0')} · ${esc(l.text)}</div>`).join(''):'';
   $('eR').textContent=m.rounds?`ROUND ${m.rn} OF ${m.rounds}`:'';
   if(m.final&&m.stand&&m.stand.length){$('eF').innerHTML=`<h2>🏆 ${esc(m.stand[0].name)} wins the game!</h2>`+m.stand.map((r,i)=>`<div>${['🥇','🥈','🥉'][i]||(i+1)+'.'} <span style="color:${r.color}">●</span> ${esc(r.name)} · ${r.total} pts</div>`).join('');confetti()}else $('eF').innerHTML='';
@@ -514,14 +570,14 @@ function setMode(t){if(t===touchMode)return;touchMode=t;document.body.classList.
 setMode(TOUCH&&!matchMedia('(any-pointer:fine)').matches);
 addEventListener('pointerdown',e=>setMode(e.pointerType=='touch'),true);
 addEventListener('pointermove',e=>{if(e.pointerType=='mouse'||e.pointerType=='pen')setMode(false)},true);
-const axes=()=>[Math.max(-1,Math.min(1,(K.KeyW?1:0)-(K.KeyS?1:0)-joy.dy/50)),Math.max(-1,Math.min(1,(K.KeyD?1:0)-(K.KeyA?1:0)+joy.dx/50))];
+const axes0=()=>[Math.max(-1,Math.min(1,(K.KeyW?1:0)-(K.KeyS?1:0)-joy.dy/50)),Math.max(-1,Math.min(1,(K.KeyD?1:0)-(K.KeyA?1:0)+joy.dx/50))];const axes=()=>{const a=axes0();return MODE=='drunk'?[-a[0],-a[1]]:a};
 const RC=new THREE.Raycaster(),V0=new THREE.Vector2(0,0);
 function aimHit(){RC.setFromCamera(V0,camera);RC.far=60;const list=rayWorld.slice();for(const p of P.values())if(p.alive&&p.id!=myId&&p.av)list.push(...p.av.parts);const h=RC.intersectObjects(list,false);
  for(const x of h){if(me&&x.point.distanceTo(new THREE.Vector3(me.x,1.2,me.z))<1.2)continue;return x}return null}
-const canShoot=()=>MODE!='sheriff'||role=='sheriff';
-function tryShoot(){if(state!='play'||!me||!me.alive||shotCd>0)return;if(!canShoot()){shotCd=2;addChat({sys:1,text:'Only the Sheriff has a gun in this mode.'});return}shotCd=1;const h=aimHit();bang(.5);
+const canShoot=()=>MODE=='infection'||MODE=='hideseek'?false:MODE=='proph'?role=='imp':(!SHM.has(MODE)||role=='sheriff');
+function tryShoot(){if(state!='play'||!me||!me.alive||shotCd>0)return;if(!canShoot()){shotCd=2;addChat({sys:1,text:SHM.has(MODE)?'Only the '+(MODE=='deputies'?'Deputies have guns':'Sheriff has a gun')+' in this mode.':MODE=='proph'?'Only the Seeker has a gun in this mode.':'There are no guns in this mode.'});return}if(useAmmo&&ammo<=0){shotCd=1.5;addChat({sys:1,text:'🔫 Out of bullets!'});return}shotCd=1;const h=aimHit();bang(.5);
  const from=new THREE.Vector3(me.x,1.4,me.z),to=h?h.point:from.clone().add(new THREE.Vector3(Math.sin(yaw)*40,0,Math.cos(yaw)*40));tracer(from,to);
- if(h&&h.object.userData.pid)send({t:'shoot',id:h.object.userData.pid})}
+ if(h&&h.object.userData.pid)send({t:'shoot',id:h.object.userData.pid});else if(MODE=='proph')send({t:'shoot',id:0})}
 function nearVictim(){let best=null,bd=2.6;for(const p of P.values()){if(!p.alive||p.id==myId)continue;const d=Math.hypot(p.av.g.position.x-me.x,p.av.g.position.z-me.z);if(d<bd){bd=d;best=p}}return best}
 function tryKill(){if(state!='play'||role!='imp'||!me||!me.alive||cd>0)return;const v=nearVictim();if(v){send({t:'kill',id:v.id});slash()}}
 
@@ -533,7 +589,7 @@ let lampT=0,fpsAvg=60,scaleLvl=1,lowT=0,hiT=0,frameN=0,shadowEvery=1;const BASEP
 function perf(dt){if(document.hidden||POT)return;fpsAvg+=(1/Math.max(dt,.001)-fpsAvg)*.04;if(fpsAvg<42){lowT+=dt;hiT=0}else if(fpsAvg>57){hiT+=dt;lowT=0}else lowT=hiT=0;shadowEvery=fpsAvg<50?2:1;
  if(lowT>1.5&&scaleLvl>.61){scaleLvl=Math.max(.6,scaleLvl-.1);renderer.setPixelRatio(BASEPR*scaleLvl);rs();lowT=0}else if(hiT>8&&scaleLvl<.99){scaleLvl=Math.min(1,scaleLvl+.1);renderer.setPixelRatio(BASEPR*scaleLvl);rs();hiT=0;fpsAvg=50}
  frameN++;if(frameN%shadowEvery==0)renderer.shadowMap.needsUpdate=true}
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;perf(dt);lampT-=dt;if(lampT<=0){lampT=.25;placeLamps(camera.position.x,camera.position.z)}
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;fpsTick(now);perf(dt);lampT-=dt;if(lampT<=0){lampT=.25;placeLamps(camera.position.x,camera.position.z)}
  if((state=='play'||state=='spec'||state=='end')&&me){
   cd-=dt;shotCd-=dt;abCd-=dt;scanT-=dt;boostT-=dt;for(const q of pings)q.t-=dt;pings=pings.filter(q=>q.t>0);
   for(const o of orbs.values()){o.g.position.y=1.1+Math.sin(performance.now()/300+o.x)*.2;o.g.rotation.y+=dt*2;if(state=='play'&&me.alive&&o.sent<=0&&Math.hypot(o.x-me.x,o.z-me.z)<1.5){o.sent=1;send({t:'orb',id:[...orbs.entries()].find(e=>e[1]===o)[0]})}if(o.sent>0)o.sent-=dt}
@@ -544,11 +600,12 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;perf(dt);lamp
    me.x+=(Math.sin(yaw)*cp*f-Math.cos(yaw)*s)*sp;me.z+=(Math.cos(yaw)*cp*f+Math.sin(yaw)*s)*sp;me.y=Math.max(.5,Math.min(80,me.y+(Math.sin(pitch)*f+u)*sp))}
   else if(!chatting&&state!='end'){const [f,s]=axes(),fx=Math.sin(yaw),fz=Math.cos(yaw),rx=-Math.cos(yaw),rz=Math.sin(yaw);
    let mx=fx*f+rx*s,mz=fz*f+rz*s;const l=Math.hypot(mx,mz);
-   if(l>0){const sp=(me.alive?(K.ShiftLeft?7.5:5):9)*(boostT>0?1.45:1)*dt;me.x+=mx/l*sp;me.z+=mz/l*sp;if(me.alive)[me.x,me.z]=collide(me.x,me.z);walkPh+=dt*10}
+   if(MODE=='icerink'&&me.alive){const spd=(K.ShiftLeft?7.5:5)*(boostT>0?1.45:1),tx=l>0?mx/l*spd:0,tz=l>0?mz/l*spd:0;slip[0]+=(tx-slip[0])*Math.min(1,dt*1.8);slip[1]+=(tz-slip[1])*Math.min(1,dt*1.8);me.x+=slip[0]*dt;me.z+=slip[1]*dt;[me.x,me.z]=collide(me.x,me.z);if(Math.hypot(slip[0],slip[1])>.5)walkPh+=dt*10}
+   else if(l>0){const sp=(me.alive?(K.ShiftLeft?7.5:5):9)*(boostT>0?1.45:1)*SPDM*(freezeT>0?0:1)*dt;if(freezeT>0)freezeT-=dt;me.x+=mx/l*sp;me.z+=mz/l*sp;if(me.alive)[me.x,me.z]=collide(me.x,me.z);walkPh+=dt*10}
    me.ry=Math.atan2(mx||fx,mz||fz);if(l==0)me.ry=yaw}
   if(me.alive&&state=='play'){me.av.g.position.set(me.x,0,me.z);me.av.g.rotation.y=me.ry;sendT-=dt;if(sendT<=0){sendT=.066;send({t:'pos',x:me.x,z:me.z,ry:me.ry})}}
-  for(const p of P.values()){if(p.id==myId||!p.alive||!p.av)continue;const g=p.av.g;const ox=g.position.x,oz=g.position.z;g.position.x+=(p.tx-ox)*Math.min(1,dt*12);g.position.z+=(p.tz-oz)*Math.min(1,dt*12);
-   let dr=p.try-g.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));g.rotation.y+=dr*Math.min(1,dt*10);const sp=Math.hypot(g.position.x-ox,g.position.z-oz)/dt;p.ph+=sp*dt*2;
+  for(const p of P.values()){if(p.id==myId||!p.alive||!p.av)continue;const g=p.av.g;const ox=g.position.x,oz=g.position.z;if(p.tA==null){g.position.x+=(p.tx-ox)*Math.min(1,dt*12);g.position.z+=(p.tz-oz)*Math.min(1,dt*12)}else{const a=Math.min(1.15,(now-p.tA)/p.iv);g.position.x=p.x0+(p.tx-p.x0)*a;g.position.z=p.z0+(p.tz-p.z0)*a}
+   let dr=p.try-g.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));g.rotation.y+=dr*Math.min(1,dt*14);const sp=Math.hypot(g.position.x-ox,g.position.z-oz)/dt;p.ph+=sp*dt*2;
    const sw=sp>.5?Math.sin(p.ph)*.7:0;p.av.legs[0].rotation.x=sw;p.av.legs[1].rotation.x=-sw;p.av.arms[1].rotation.x=-sw;p.av.arms[0].rotation.x=-1.4}
   if(me.alive){const sw=(K.KeyW||K.KeyS||K.KeyA||K.KeyD||joy.id!=null)&&!chatting?Math.sin(walkPh)*.7:0;me.av.legs[0].rotation.x=sw;me.av.legs[1].rotation.x=-sw;me.av.arms[1].rotation.x=-sw;me.av.arms[0].rotation.x=-1.4}
   for(const p of P.values()){if(!p.av||!p.alive)continue;p.emoT-=dt;const want=p.emoT>0?p.emo:p.calm;if(p.av.face.material!==FACES[want])p.av.face.material=FACES[want]}
@@ -559,10 +616,11 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;perf(dt);lamp
   if(!me.alive)cam=new THREE.Vector3(me.x,me.y==null?3:me.y,me.z);
   camera.position.copy(cam);camera.lookAt(cam.clone().add(dir));
   if(me.alive)me.av.g.visible=true;
+  if(KC3D.on)kcFrame(dt);
   // HUD
   hudT-=dt;const slow=hudT<=0;if(slow){hudT=POT?.35:.1;aimCache=state=='play'&&me.alive?aimHit():null}
   const h=aimCache,tp=h&&h.object.userData.pid?P.get(h.object.userData.pid):null;
-  if(slow){$('cross').className=tp?'hot':'';$('aim').textContent=tp?tp.name:'';
+  if(slow){$('cross').className=tp?'hot':'';$('aim').textContent=tp&&!MASKM.has(MODE)&&!tp.prop?tp.name:'';
   $('timer').textContent='⏱ '+Math.floor(timeLeft/60)+':'+String(timeLeft%60).padStart(2,'0');
   $('alive').textContent='👥 '+[...P.values()].filter(p=>p.alive).length+' alive'}
   let acts='';if(state=='play'&&me.alive){if(canShoot())acts+=`<div class="act${shotCd>0?' off':''}">🔫 CLICK / SPACE: SHOOT</div>`;if(role=='imp'){const v=nearVictim();acts+=cd>0?`<div class="act off">🔪 KILL IN ${Math.ceil(cd)}s</div>`:`<div class="act kill${v?'':' off'}">🔪 Q: KILL${v?' '+esc(v.name):''}</div>`}}
